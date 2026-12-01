@@ -31,8 +31,10 @@
     world: MatrixWorld;
     /** Opens a unit: a product id, or a line unit's selection. */
     onOpen: (selection: string) => void;
+    /** Leads to where members are assigned (#17); the empty matrix offers it in both worlds. */
+    onAssign?: () => void;
   }
-  let { selection, world, onOpen }: Props = $props();
+  let { selection, world, onOpen, onAssign }: Props = $props();
 
   /**
    * Above this many person cells the rows start folded, so a whole organisation of ~500 people
@@ -45,6 +47,12 @@
   const uid = $props.id();
   const ws = $derived($workspace);
   const m = $derived(buildMatrix(ws, selection, world, lineRootName(ws, $levels.org)));
+  /** Nobody committed anywhere: both worlds show the same empty state (#17). */
+  const noCommitments = $derived(
+    [...m.rows, ...(m.noLine ? [m.noLine] : [])].every((r) =>
+      Object.values(r.cells).every((v) => v <= 0),
+    ),
+  );
   const peopleCount = $derived(m.rows.reduce((n, r) => n + r.people.length, 0));
 
   /** null: follow "Personen zeigen"; otherwise the row's own choice. */
@@ -198,10 +206,17 @@
     </p>
   </header>
 
-  {#if m.rows.length === 0 && !m.noLine}
-    <p class="empty-note">
-      {!hasLine(ws) ? $t('matrix.empty.noLine') : $t('matrix.empty.none')}
-    </p>
+  {#if !hasLine(ws)}
+    <p class="empty-note">{$t('matrix.empty.noLine')}</p>
+  {:else if noCommitments}
+    <div class="empty-state">
+      <p class="empty-note">{$t('matrix.empty.none')}</p>
+      {#if onAssign && !$presenting}
+        <button type="button" class="secondary" onclick={onAssign}
+          >{$t('matrix.empty.assign')}</button
+        >
+      {/if}
+    </div>
   {:else}
     {#if !$presenting}
       <label class="toggle">
@@ -392,6 +407,15 @@
   }
   .subtitle,
   .units,
+  .empty-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .empty-state .empty-note {
+    margin: 0;
+  }
   .empty-note {
     margin: 0.25rem 0 0;
     color: var(--text-muted);

@@ -216,6 +216,10 @@ test('a specialist group shows its line tree at every depth and opens a unit (#3
   await expect(tree.locator('.kids [data-line-node="lu4"]')).toContainText('Line team');
   await showView(page, 'Staff');
   await expect(panel(page, 'Staff').locator('tbody tr')).toHaveCount(7);
+  // The unit column names any level, not only line teams (#7).
+  await expect(
+    panel(page, 'Staff').getByRole('columnheader', { name: 'Line unit', exact: true }),
+  ).toBeVisible();
   await showView(page, 'Overview');
   await tree.locator('[data-line-node="lu4"]').click();
   await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Kasse');
@@ -517,6 +521,8 @@ test('own line levels: add one in Settings and put a unit on it (#408)', async (
   await showView(page, 'Settings');
   const levels = page.getByRole('region', { name: 'Levels of the line' });
   await expect(levels.getByRole('listitem')).toHaveCount(3);
+  // The root of the line, as the overview names it, stands above level 1 (#7).
+  await expect(levels).toContainText(/Above level 1: Organi[sz]ation, the top of the line\./);
   // The levels in use cannot be removed; the company level has no units yet.
   await expect(levels.getByRole('button', { name: 'Remove Specialist group' })).toBeDisabled();
   await expect(levels.getByRole('button', { name: 'Remove Company' })).toBeEnabled();

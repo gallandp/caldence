@@ -8,7 +8,7 @@
   import { lineKind } from '../../core/lineStaff';
   import { DEFAULT_CONTEXT_SWITCH, MIN_CONTEXT_SWITCH } from '../../core/contextSwitch';
   import { LIMITS } from '../../core/limits';
-  import type { LineLevel, Settings } from '../../core/model';
+  import { lineRootName, type LineLevel, type Settings } from '../../core/model';
   import { isBuiltinRegion, resolveRegion, validateRegion } from '../../core/regions';
   import type { ValidationError } from '../../core/validate';
   import { schoolHolidayGap } from '../../core/views';
@@ -302,6 +302,11 @@
     ($workspace.lineUnits?.length ?? 0) > 0 || settings.lineLevels !== undefined,
   );
   const lineList = $derived(lineLevels(settings));
+  /** The root of the line as the overview shows it (#7), with the level word if it has a name. */
+  const rootLabel = $derived.by(() => {
+    const name = lineRootName($workspace, $levelStore.org);
+    return name === $levelStore.org ? name : `${name} (${$levelStore.org})`;
+  });
   /** Units per level id, chosen or derived, so a level in use cannot be removed. */
   const lineUse = $derived.by(() => {
     const use: Record<string, number> = {};
@@ -696,6 +701,10 @@
         <section class="line-levels" aria-labelledby="line-levels-title">
           <h3 id="line-levels-title">{$t('settings.lineLevels.title')}</h3>
           <p class="help" id="note-line-levels">{$t('settings.lineLevels.help')}</p>
+          <!-- The root of the line, as the overview names it (#7): above every level. -->
+          <p class="help line-root">
+            {$t('settings.lineLevels.root', { name: rootLabel })}
+          </p>
           <ol class="levels">
             {#each lineList as level, i (level.id)}
               {@const used = lineUse[level.id] ?? 0}
