@@ -250,6 +250,15 @@
     zones && !zones.includes(settings.timezone) ? [settings.timezone, ...zones] : zones,
   );
 
+  // 400+ zones: a filter narrows the list; the chosen zone always stays in it.
+  let tzQuery = $state('');
+  const shownZones = $derived.by(() => {
+    const q = tzQuery.trim().toLowerCase().replace(/\s+/g, '_');
+    if (!zoneOptions || !q) return zoneOptions ?? [];
+    const hits = zoneOptions.filter((z) => z.toLowerCase().includes(q));
+    return hits.includes(settings.timezone) ? hits : [settings.timezone, ...hits];
+  });
+
   // A zone this browser does not know loads fine, but is flagged here because export and import need it.
   const tzError = $derived(
     errors.timezone
@@ -392,19 +401,10 @@
   <p class="help">{$t('settings.help.team')}</p>
 
   <section aria-labelledby="set-general">
-    <h3 id="set-general">{$t('settings.general')}</h3>
+    <h3 id="set-general">{$t('settings.file')}</h3>
+    <p class="help">{$t('settings.file.help')}</p>
 
     <div class="grid">
-      <div class="field">
-        <label for="set-lang">{$t('lang.label')}</label>
-        <select id="set-lang" value={$locale} onchange={lang} aria-describedby="note-lang">
-          {#each ['de', 'en'] as option (option)}
-            <option value={option} lang={option}>{$t('lang.name.' + option)}</option>
-          {/each}
-        </select>
-        <p class="help" id="note-lang">{$t('lang.browser')}</p>
-      </div>
-
       <div class="field">
         <label for="set-region">{$t('settings.region')}</label>
         <select
@@ -461,6 +461,16 @@
       <div class="field">
         <label for="set-tz">{$t('settings.timezone')}</label>
         {#if zoneOptions}
+          <input
+            id="set-tz-filter"
+            type="search"
+            class="tz-filter"
+            bind:value={tzQuery}
+            aria-label={$t('settings.timezone.filter')}
+            placeholder={$t('settings.timezone.filter')}
+            aria-controls="set-tz"
+            autocomplete="off"
+          />
           <select
             id="set-tz"
             value={settings.timezone}
@@ -468,7 +478,7 @@
             aria-describedby={tzError ? 'err-timezone' : undefined}
             onchange={(e) => commit(['timezone'], { timezone: e.currentTarget.value })}
           >
-            {#each zoneOptions as zone (zone)}
+            {#each shownZones as zone (zone)}
               <option value={zone}>{zone}</option>
             {/each}
           </select>
@@ -507,8 +517,6 @@
         />
         {@render err('hoursPerWeek', $t('settings.hoursPerWeek'))}
       </div>
-
-      <div class="wide"><ThemeSwitch /></div>
     </div>
 
     <fieldset aria-describedby={describe('workdays')}>
@@ -699,7 +707,7 @@
       {/if}
       {#if hasLine}
         <section class="line-levels" aria-labelledby="line-levels-title">
-          <h3 id="line-levels-title">{$t('settings.lineLevels.title')}</h3>
+          <h4 id="line-levels-title">{$t('settings.lineLevels.title')}</h4>
           <p class="help" id="note-line-levels">{$t('settings.lineLevels.help')}</p>
           <!-- The root of the line, as the overview names it (#7): above every level. -->
           <p class="help line-root">
@@ -794,6 +802,23 @@
       {/if}
     </fieldset>
   </section>
+
+  <section aria-labelledby="set-browser">
+    <h3 id="set-browser">{$t('settings.browser')}</h3>
+    <p class="help" id="note-browser">{$t('settings.browser.help')}</p>
+    <div class="grid">
+      <div class="field">
+        <label for="set-lang">{$t('lang.label')}</label>
+        <select id="set-lang" value={$locale} onchange={lang} aria-describedby="note-browser">
+          {#each ['de', 'en'] as option (option)}
+            <option value={option} lang={option}>{$t('lang.name.' + option)}</option>
+          {/each}
+        </select>
+      </div>
+
+      <div class="wide"><ThemeSwitch /></div>
+    </div>
+  </section>
 </div>
 
 <style>
@@ -887,6 +912,9 @@
   /* The appearance switch takes a row of its own: its three labels do not fit one column. */
   .wide {
     grid-column: 1 / -1;
+  }
+  .tz-filter {
+    margin-bottom: 0.25rem;
   }
   .field {
     display: flex;

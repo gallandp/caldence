@@ -159,8 +159,8 @@ test('the language field switches the whole UI', async ({ page }) => {
   await page.getByRole('tabpanel').getByLabel('Language').selectOption('de');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.getByRole('tab', { name: 'Einstellungen' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Allgemein' })).toBeVisible();
-  await expect(page.getByLabel('Zeitzone')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Diese Datei' })).toBeVisible();
+  await expect(page.getByLabel('Zeitzone', { exact: true })).toBeVisible();
   await expect(page.getByText(/Gilt für die ganze Datei/)).toBeVisible();
 });
 
@@ -419,4 +419,27 @@ test('level names rename the team labels, with presets and own names', async ({ 
 
   await choice.selectOption({ label: 'Area / Team' });
   await expect(page.getByRole('tab', { name: 'Team', exact: true })).toBeVisible();
+});
+
+test('file and browser settings are separate sections', async ({ page }) => {
+  await openExample(page);
+  const file = page.getByRole('region', { name: 'This file' });
+  const browser = page.getByRole('region', { name: 'This browser' });
+  await expect(file.getByLabel('Time zone', { exact: true })).toBeVisible();
+  await expect(browser.getByLabel('Language')).toBeVisible();
+  await expect(file.getByLabel('Language')).toHaveCount(0);
+});
+
+test('the time zone list can be filtered by keyboard', async ({ page }) => {
+  await openExample(page);
+  const filter = page.getByRole('searchbox', { name: 'Filter time zones' });
+  const select = page.getByLabel('Time zone', { exact: true });
+  const before = await select.locator('option').count();
+  await filter.fill('tokyo');
+  // The chosen zone stays in the list, plus the hit.
+  await expect(select.locator('option')).toHaveCount(2);
+  await select.selectOption('Asia/Tokyo');
+  await expect(select).toHaveValue('Asia/Tokyo');
+  await filter.fill('');
+  expect(await select.locator('option').count()).toBe(before);
 });

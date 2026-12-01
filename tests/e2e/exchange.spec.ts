@@ -217,7 +217,7 @@ test('a time zone this browser does not know still loads, is flagged and blocks 
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Settings' }).click();
-  const zone = page.getByLabel('Time zone');
+  const zone = page.getByLabel('Time zone', { exact: true });
   await expect(zone).toHaveAttribute('aria-invalid', 'true');
   await expect(zone).toHaveAccessibleDescription(/does not know the time zone Mitteleuropa/);
   await expect(page.getByLabel('Region')).not.toHaveAttribute('aria-invalid');
