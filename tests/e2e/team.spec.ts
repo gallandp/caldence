@@ -1,9 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   deleteAllUnits,
   openExample,
   openFixture,
+  openWorkspaceFile,
   openTeamView,
   openPeoplePool,
   useFileFallback,
@@ -404,4 +406,33 @@ test('the folded people and roles open by themselves while there are no roles', 
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('First create a role under Roles below.')).toBeVisible();
   await expect(page.getByLabel('New role name')).toBeVisible();
+});
+
+test('roles explain the owner choice and suggest a Scrum Master for a sprint team', async ({
+  page,
+}) => {
+  const ws = JSON.parse(readFileSync('src/data/examples/example.caldence.json', 'utf8'));
+  ws.settings.locale = 'en';
+  ws.roles.find((r: { id: string }) => r.id === 'role-sm').name = 'Facilitator';
+  await page.goto('/');
+  await openWorkspaceFile(page, ws);
+  await pickUnit(page, 'Team Alpha');
+  await openTeamView(page);
+  await openPeoplePool(page);
+  const team = panel(page);
+  await expect(
+    team.getByRole('combobox', { name: 'Owner tandem of Developer' }),
+  ).toHaveAccessibleDescription(/business half \(e\.g\. Product Owner\)/);
+  const suggest = team.locator('[data-suggest-scrum-master]');
+  await expect(suggest).toContainText('Your cadence is Sprint, but there is no Scrum Master role.');
+  const roleNames = () =>
+    team
+      .getByRole('region', { name: 'Roles', exact: true })
+      .locator('li input')
+      .evaluateAll((es) => es.map((e) => (e as HTMLInputElement).value));
+  // Nothing is created until the click.
+  expect(await roleNames()).not.toContain('Scrum Master');
+  await suggest.getByRole('button', { name: 'Add Scrum Master' }).click();
+  await expect(suggest).toHaveCount(0);
+  expect(await roleNames()).toContain('Scrum Master');
 });
