@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   openPeoplePool,
   useFileFallback,
-  teamAction,
+  addTeamFromMenu,
   pickUnit,
   unitNames,
   setLanguage,
@@ -22,7 +22,12 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: t
 const panel = (page: Page, name: RegExp | string) => page.getByRole('tabpanel', { name });
 
 async function addTeam(page: Page, name: string) {
-  await teamAction(page, 'Add team');
+  // Once a team exists, the team menu's add entry runs the wizard (#6).
+  if (await page.getByRole('button', { name: 'Team actions' }).isVisible()) {
+    await addTeamFromMenu(page, name);
+    return;
+  }
+  await page.getByRole('button', { name: 'Add team' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add team' });
   await dialog.getByLabel('Team name').fill(name);
   await dialog.getByRole('button', { name: 'Apply' }).click();

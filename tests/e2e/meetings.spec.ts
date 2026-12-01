@@ -5,7 +5,7 @@ import {
   openExample,
   showView,
   useFileFallback,
-  teamAction,
+  addTeamFromMenu,
   pickUnit,
   setLanguage,
 } from './helpers';
@@ -247,10 +247,7 @@ test('deleting a row while a form is open keeps the focus on the next row', asyn
 test('switching teams clears the filter', async ({ page }) => {
   await openMeetings(page);
   await panel(page).getByRole('searchbox', { name: 'Filter meetings' }).fill('sync');
-  await teamAction(page, 'Add team');
-  const dialog = page.getByRole('dialog', { name: 'Add team' });
-  await dialog.getByLabel('Team name').fill('Team B');
-  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await addTeamFromMenu(page, 'Team B');
   await pickUnit(page, 'Team Alpha');
   await expect(panel(page).getByRole('searchbox', { name: 'Filter meetings' })).toHaveValue('');
   await expect(row(page, 'Sprint Review')).toBeVisible();
@@ -470,10 +467,7 @@ test('other rows cannot start editing while a form is open', async ({ page }) =>
 test('a team without meetings explains what to do', async ({ page }) => {
   await openMeetings(page);
   await page.getByRole('tab', { name: 'Team', exact: true }).click();
-  await teamAction(page, 'Add team');
-  const dialog = page.getByRole('dialog', { name: 'Add team' });
-  await dialog.getByLabel('Team name').fill('Team B');
-  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await addTeamFromMenu(page, 'Team B');
   await page.getByRole('tab', { name: 'Meetings & cadence', exact: true }).click();
   await expect(panel(page).getByText('No meetings yet')).toBeVisible();
   await expect(panel(page).getByRole('table')).toHaveCount(0);

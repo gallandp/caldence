@@ -93,6 +93,22 @@ export async function teamAction(page: Page, name: string) {
   await button.click();
 }
 
+/** Adds an empty team through the team menu's one add entry, which runs the wizard (#6). */
+export async function addTeamFromMenu(page: Page, name: string) {
+  // The wizard lands on its own view afterwards; return to the one the test was on.
+  const view = page.locator('[role="tab"][aria-selected="true"]').first();
+  const id = await view.getAttribute('id');
+  await teamAction(page, 'Add team');
+  const dialog = page.getByRole('dialog', { name: 'Add team' });
+  await dialog.getByRole('radio', { name: 'No template', exact: true }).check();
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel('Team name').fill(name);
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByRole('button', { name: 'Create team' }).click();
+  await expect(dialog).toBeHidden();
+  if (id) await page.locator(`#${id}`).click();
+}
+
 /** Deletes the selected team or area until no team is left (areas go first when selected). */
 export async function deleteAllUnits(page: Page) {
   while ((await page.locator('.switcher .pick').count()) > 0) {
