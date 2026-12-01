@@ -1,19 +1,19 @@
 name: Release
 
-# main is protected (PRs only, required check "check"), so this workflow never pushes to main:
+# main is protected (PRs only, required check "check"), so this workflow never pushes to main.
+# Continuous delivery (docs/superpowers/specs/2026-12-01-continuous-delivery-design.md):
 #
 # 1. A merged PR with a release:* label: `plan` sees unreleased changes, and `release-pr` opens
 #    or updates the PR "Release X.Y.Z" on the branch release/next (version and changelog), then
 #    approves the held CI runs of that PR (see there). The changelog comes from the
-#    "## Changelog" section of each merged PR's description, so PRs never edit CHANGELOG.md
-#    and never conflict over it. The release PR collects everything merged during the day.
-# 2. Once a day, release-merge.yml merges the release PR if CI is green on it, and starts this
-#    workflow on main (it can also be started by hand for a release right away):
-#    `plan` sees a version without a tag, `build` builds the ZIP with a read-only token, and
-#    `publish` tags the commit and publishes the release. A release PR merged by hand works too.
-# 3. `publish` then starts deploy.yml, which uploads the release to caldence.de once the
-#    maintainer approves it for the environment "production". It is a separate run, so a
-#    deployment waiting for approval never holds up the next release PR.
+#    "## Changelog" section of each merged PR's description, so PRs never edit CHANGELOG.md.
+#    Unless the release is major, it then starts release-merge.yml, which merges the release PR
+#    as soon as CI is green on it. A major release PR waits for the maintainer to merge it.
+# 2. The merged release PR starts this workflow on main (push run, or dispatched by
+#    release-merge.yml): `plan` sees a version without a tag, `build` builds the ZIP with a
+#    read-only token, and `publish` tags the commit and publishes the release.
+# 3. `publish` then starts deploy.yml, which puts the release on caldence.de/next/, checks it,
+#    then on caldence.de/ and rolls back automatically if the live check fails.
 
 on:
   push:
@@ -140,8 +140,12 @@ jobs:
           {
             echo "Merging this PR publishes Caldence $VERSION ($LEVEL)."
             echo
-            echo "It is rebuilt from main whenever another PR is merged,"
-            echo "and merged automatically once a day (about 17:45 Berlin winter time) when CI is green."
+            echo "It is rebuilt from main whenever another PR is merged."
+            if [ "$LEVEL" = release:major ]; then
+              echo "**Major release: merge it by hand** once CI is green; it is then published and deployed."
+            else
+              echo "It is merged automatically as soon as CI is green, then published and deployed."
+            fi
             echo
             cat release-notes.md
           } > body.md
@@ -178,6 +182,12 @@ jobs:
           done
           echo "::error::The CI run of the release PR did not appear or could not be approved."
           exit 1
+      - name: Start the release merge
+        if: needs.plan.outputs.level != 'release:major'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Merges the release PR once its CI is green. A major release waits for the maintainer.
+        run: gh workflow run release-merge.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # Runs npm and every dependency's build code, so it gets a read-only token that is not kept
   # on disk. The result is handed to the publish job as an artifact.

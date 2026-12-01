@@ -1,17 +1,15 @@
 name: Deploy
 
-# Uploads a published release to caldence.de by SFTP. Started by release.yml after a release, or
-# by hand with any published version (rollback, re-deploy).
+# Puts a published release on caldence.de without a manual approval (#continuous delivery, see
+# docs/superpowers/specs/2026-12-01-continuous-delivery-design.md). Started by release.yml after
+# each release, by release-v2.yml for Caldence 2, or by hand with any published version
+# (re-deploy, manual rollback).
 #
-# The SFTP key is a secret of the environment "production": only main may use it, and every run
-# waits for the maintainer's approval before the deploy job starts. This job runs no npm and no
-# third-party action; it uploads the published ZIP after checking its checksum and attestation.
-# See docs/superpowers/specs/2026-11-11-secure-deploy-imprint-design.md.
+# stable: upload to next/ and smoke-test it there, then upload to the root and smoke-test again.
+#         If the root fails, the previous release goes back up and an issue says so.
+# v2:     upload to v2/ and smoke-test it.
 #
-# Two channels (#344): `stable` is 1.x from main at the web folder's root; `v2` is a pre-release
-# of Caldence 2, built by release-v2.yml on the branch release/v2, in the subfolder v2/. Each
-# channel has its own file list, so neither deployment ever deletes the other's files. The job
-# itself always runs from main, so the key stays behind the same approval.
+# Every upload runs in deploy-upload.yml behind the environment "production" (main only).
 
 on:
   workflow_dispatch:
@@ -26,170 +24,80 @@ on:
         default: stable
         type: choice
         options: [stable, v2]
+      rollback:
+        description: Upload straight to the root, skip next/ and never roll back (used for rollbacks)
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
-# One deployment at a time. While one waits for approval, the newest later run queues behind
-# it (GitHub cancels older queued runs), so the latest release is the one that ends up online.
+# One deployment per channel at a time. A newer run queues behind a running one (GitHub
+# cancels older queued runs), so the latest release is the one that ends up online.
 concurrency:
   group: deploy-${{ inputs.channel || 'stable' }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: production
-      url: ${{ steps.channel.outputs.url }}
-    outputs:
-      url: ${{ steps.channel.outputs.url }}
+  next:
+    if: github.ref == 'refs/heads/main' && inputs.channel != 'v2' && !inputs.rollback
     permissions:
       contents: read
       attestations: read
-    steps:
-      - name: Check the version and pick the channel
-        id: channel
-        env:
-          VERSION: ${{ inputs.version }}
-          CHANNEL: ${{ inputs.channel || 'stable' }}
-        run: |
-          case "$CHANNEL" in
-            stable)
-              pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
-              { echo "workflow=release.yml"; echo "ref=refs/heads/main"
-                echo "folder="; echo "url=https://caldence.de/"; } >> "$GITHUB_OUTPUT" ;;
-            v2)
-              pattern='^2\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$'
-              { echo "workflow=release-v2.yml"; echo "ref=refs/heads/release/v2"
-                echo "folder=v2"; echo "url=https://caldence.de/v2/"; } >> "$GITHUB_OUTPUT" ;;
-            *)
-              echo "::error::Unknown channel: $CHANNEL"
-              exit 1 ;;
-          esac
-          if ! [[ "$VERSION" =~ $pattern ]]; then
-            echo "::error::Not a $CHANNEL version: $VERSION"
-            exit 1
-          fi
-      # Only for scripts/deploy-plan.mjs and scripts/site-meta.mjs, at the commit of this run
-      # (main), before the key is written. It runs on the runner's preinstalled Node; nothing is downloaded or installed.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/deploy-plan.mjs
-            scripts/site-meta.mjs
-          sparse-checkout-cone-mode: false
-      - name: Download and check the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          REPO: ${{ github.repository }}
-          SIGNER: ${{ steps.channel.outputs.workflow }}
-          SOURCE_REF: ${{ steps.channel.outputs.ref }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          mkdir release
-          cd release
-          gh release download "v$VERSION" --repo "$REPO" \
-            --pattern "caldence-$VERSION.zip" --pattern "caldence-$VERSION.zip.sha256"
-          sha256sum -c "caldence-$VERSION.zip.sha256"
-          # Only a ZIP that release.yml built on main (stable) or release-v2.yml built on
-          # release/v2 (v2) passes.
-          gh attestation verify "caldence-$VERSION.zip" --repo "$REPO" \
-            --signer-workflow "$REPO/.github/workflows/$SIGNER" --source-ref "$SOURCE_REF"
-          unzip -q "caldence-$VERSION.zip" -d ../site
-      # The release names no domain; add canonical, preview image URL and JSON-LD for this site.
-      - name: Add the site metadata
-        env:
-          SITE_META: ${{ github.workspace }}/scripts/site-meta.mjs
-          SITE_URL: ${{ steps.channel.outputs.url }}
-        working-directory: ${{ runner.temp }}
-        run: node "$SITE_META" site "$SITE_URL"
-      - name: Write the key and the pinned host key
-        env:
-          SFTP_PRIVATE_KEY: ${{ secrets.SFTP_PRIVATE_KEY }}
-          # A secret because the line names the host.
-          SFTP_KNOWN_HOSTS: ${{ secrets.SFTP_KNOWN_HOSTS }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          if [ -z "$SFTP_PRIVATE_KEY" ] || [ -z "$SFTP_KNOWN_HOSTS" ]; then
-            echo "::error::The environment production lacks SFTP_PRIVATE_KEY or SFTP_KNOWN_HOSTS (see docs/deployment.md)."
-            exit 1
-          fi
-          umask 077
-          mkdir ssh
-          printf '%s\n' "$SFTP_PRIVATE_KEY" > ssh/key
-          printf '%s\n' "$SFTP_KNOWN_HOSTS" > ssh/known_hosts
-      - name: Upload
-        env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          # Host and user are secrets, so they are masked in logs and not shown in the settings:
-          # nobody trying passwords on the host learns them here.
-          SFTP_USER: ${{ secrets.SFTP_USER }}
-          SFTP_PATH: ${{ vars.SFTP_PATH }}
-          PLAN: ${{ github.workspace }}/scripts/deploy-plan.mjs
-          VERSION: ${{ inputs.version }}
-          FOLDER: ${{ steps.channel.outputs.folder }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          for name in SFTP_HOST SFTP_USER SFTP_PATH; do
-            if ! [[ "${!name}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-              echo "::error::$name of the environment production is missing or invalid (see docs/deployment.md)."
-              exit 1
-            fi
-          done
-          # LogLevel=ERROR instead of -q, so a failed login says why ("Host key verification
-          # failed", "Permission denied"). Host and user are secrets, so GitHub masks them.
-          ssh_opts=(-i "$RUNNER_TEMP/ssh/key" -o BatchMode=yes -o StrictHostKeyChecking=yes
-            -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" -o ConnectTimeout=30
-            -o LogLevel=ERROR)
-          target="$SFTP_USER@$SFTP_HOST"
-          # stable: the web folder itself; v2: its subfolder v2, created on the first deployment.
-          dir="$SFTP_PATH"
-          [ -z "$FOLDER" ] || dir="${SFTP_PATH%/}/$FOLDER"
-          # The list of files the last deployment of this channel uploaded; missing on the first
-          # one. Only the v2 folder is created when missing ("-mkdir" ignores an existing one); a
-          # missing web folder still fails at "cd", as before.
-          {
-            [ -z "$FOLDER" ] || printf -- '-mkdir "%s"\n' "$dir"
-            printf 'cd "%s"\n-get .caldence-deploy-files old-list\n' "$dir"
-          } | sftp -b - "${ssh_opts[@]}" "$target"
-          [ -f old-list ] || echo "No earlier file list on the server: nothing is deleted."
-          { printf 'cd "%s"\n' "$dir"; node "$PLAN" site old-list; } > batch.txt
-          cd site
-          sftp -b "$RUNNER_TEMP/batch.txt" "${ssh_opts[@]}" "$target"
-          echo "Deployed $VERSION ($(grep -c -v '^#' .caldence-deploy-files) files listed, including those kept from the previous release)."
-      - name: Delete the key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/ssh"
+    uses: ./.github/workflows/deploy-upload.yml
+    with:
+      version: ${{ inputs.version }}
+      channel: next
 
-  # No environment and no secrets: checks the live site like the CI smoke test does.
-  smoke:
-    needs: deploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  live:
+    needs: next
+    # After a green next/, or straight away when next/ is skipped (v2, rollback).
+    if: always() && github.ref == 'refs/heads/main' && (needs.next.result == 'success' || needs.next.result == 'skipped')
     permissions:
       contents: read
-    # Keep in step with ci.yml.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-      options: --user 1001
+      attestations: read
+    uses: ./.github/workflows/deploy-upload.yml
+    with:
+      version: ${{ inputs.version }}
+      channel: ${{ inputs.channel || 'stable' }}
+
+  # The root failed its upload or smoke test: put the previous stable release back up and say so.
+  # Never runs npm or checks out code; only calls the GitHub API.
+  rollback:
+    needs: [next, live]
+    if: always() && (needs.next.result == 'failure' || needs.live.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: write
     steps:
-      # The tests of the deployed version, so a rollback is checked against what it shipped.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: v${{ inputs.version }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      # No dependency needs an install script.
-      - run: npm ci --ignore-scripts
-      # Does nothing when the image matches the version's @playwright/test (see ci.yml).
-      - run: npx playwright install chromium
-      - run: npx playwright test -c playwright.deploy.config.ts
+      - name: Roll back and open an issue
         env:
-          DEPLOY_URLS: ${{ needs.deploy.outputs.url }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
+          ROLLBACK: ${{ inputs.rollback }}
+          LIVE: ${{ needs.live.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          action="Nothing was rolled back."
+          if [ "$CHANNEL" = stable ] && [ "$ROLLBACK" != true ] && [ "$LIVE" = failure ]; then
+            # The highest published stable version below the failed one.
+            previous=$(gh api "repos/$REPO/releases?per_page=100" \
+              --jq '.[] | select(.prerelease | not) | .tag_name | ltrimstr("v")' \
+              | { cat; echo "$VERSION"; } | sort -uV | grep -x -B1 -F "$VERSION" | head -n1)
+            if [ -n "$previous" ] && [ "$previous" != "$VERSION" ]; then
+              gh workflow run deploy.yml --repo "$REPO" --ref main \
+                -f version="$previous" -f channel=stable -f rollback=true
+              action="Rolling back to $previous (started a new Deploy run)."
+            else
+              action="No earlier release found to roll back to."
+            fi
+          elif [ "$LIVE" != failure ]; then
+            action="The failure was in next/; the root was not touched."
+          fi
+          gh issue create --repo "$REPO" --title "Deploy of $VERSION ($CHANNEL) failed" --body "$(printf '%s\n\n%s\n\nRun: %s\n' \
+            "The automatic deployment of Caldence $VERSION ($CHANNEL) failed." "$action" "$RUN")"
+          echo "$action"

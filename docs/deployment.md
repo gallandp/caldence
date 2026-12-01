@@ -116,11 +116,19 @@ The automatic deployment below does this for caldence.de.
 
 ## Automatic deployment by SFTP (maintainers)
 
-The workflow `.github/workflows/deploy.yml` uploads a published release to a webspace by SFTP. `release.yml` starts it after every release; it can also be started by hand under Actions → Deploy → Run workflow with any published version, for a rollback.
+The workflow `.github/workflows/deploy.yml` uploads a published release to a webspace by SFTP, without a manual approval. `release.yml` starts it after every release; it can also be started by hand under Actions → Deploy → Run workflow with any published version (tick `rollback` to skip `next/` for a quick manual rollback).
+
+For `stable` it runs in steps (`deploy-upload.yml` does each upload and smoke test):
+
+1. Upload into the subfolder `next/` and run the smoke test against `https://caldence.de/next/`. Its page metadata names the root, so search engines do not list it. If this fails, the root is not touched.
+2. Upload into the web folder itself and run the smoke test against `https://caldence.de/`.
+3. If step 2 fails, the job `rollback` starts a new Deploy run with the previous stable release (`rollback=true`), and every failure opens an issue "Deploy of X.Y.Z failed".
+
+The one manual gate left is the major release: its release PR is not merged automatically, so it ships when the maintainer merges it.
 
 How the credentials stay private:
 
-- The private key is a secret of the GitHub environment `production`. Only the branch `main` may use it, and every run waits until a required reviewer approves it. Pull requests and forks never get it.
+- The private key is a secret of the GitHub environment `production`. Only the branch `main` may use it; `main` only changes through PRs with green required checks (ruleset). Pull requests and forks never get it.
 - The deploy job runs no npm and no third-party action. It downloads the published ZIP, checks its checksum and that its build attestation comes from `release.yml` on `main`, and uploads it with OpenSSH `sftp`.
 - The server's host key is pinned, so the connection fails if another server answers.
 
@@ -133,7 +141,7 @@ What it does: it uploads all files, then `index.html`, `sw.js` and `manifest.web
 - `stable` (default): a 1.x release from `main`, uploaded into the web folder itself, as described above.
 - `v2`: a pre-release `2.x.y-alpha.N` of Caldence 2, built and attested by `release-v2.yml` on the branch `release/v2`, uploaded into the subfolder `v2/` (created on the first deployment) and served at `https://caldence.de/v2/`. `release-v2.yml` starts it after every push to `release/v2`.
 
-Both channels run the same job from `main`, behind the same approval. Each keeps its own `.caldence-deploy-files`, so a 1.x deployment never deletes `v2/` and a v2 deployment never touches the root. They queue separately: a v2 run waiting for approval never replaces a waiting 1.x run. Caldence 2 finds `imprint.html` and `privacy.html` one folder up.
+All channels (`stable`, `next`, `v2`) run the same job from `main`. Each keeps its own `.caldence-deploy-files`, so no deployment deletes another channel's files. 1.x and v2 queue separately, so a v2 run never replaces a waiting 1.x run. Caldence 2 finds `imprint.html` and `privacy.html` one folder up.
 
 ### Setting it up
 
@@ -145,7 +153,7 @@ Both channels run the same job from `main`, behind the same approval. Each keeps
 3. Test it: `sftp -i caldence-deploy <user>@<host>`, compare the fingerprint with the one the host shows, and run `ls`.
 4. Pin the host key: `ssh-keyscan -t ed25519 <host>` and check that its fingerprint (`ssh-keyscan -t ed25519 <host> | ssh-keygen -lf -`) matches step 3.
 5. In GitHub: Settings → Environments → `production` (GitHub creates it without protection at the first deploy run; otherwise New environment). Set the protection first, then the secret:
-   - Required reviewers: yourself.
+   - Required reviewers: none (deployments are automatic; major releases wait at their release PR instead).
    - Deployment branches and tags: Selected branches, `main`.
    - Environment secret `SFTP_PRIVATE_KEY`: the whole content of `caldence-deploy`.
    - Environment secrets `SFTP_HOST`, `SFTP_USER` and `SFTP_KNOWN_HOSTS` (the line from step 4). They are not credentials, but as secrets GitHub hides them in logs and settings.
