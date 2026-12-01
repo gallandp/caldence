@@ -1014,6 +1014,7 @@
                     unit={activeLine}
                     page={id === 'team' ? 'overview' : id}
                     onOpen={openUnit}
+                    onOpenPrivacy={openPrivacyHelp}
                   />
                 {/key}
               {/if}
