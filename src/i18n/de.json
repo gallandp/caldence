@@ -633,6 +633,8 @@
   "cal.overlap.mark": "Hat Überschneidung",
   "cal.overlap": "Überschneidung: {a} ({teamA}) und {b} ({teamB})",
   "cal.day.close": "Details schließen",
+  "cal.week.none": "Keine Termine in dieser Woche.",
+  "cal.day.free": "Keine Termine",
   "cal.day.none": "An diesem Tag gibt es keine Termine.",
   "cal.legend": "Kategorien",
   "cal.legend.hours": "{hours} = Termin-Stunden des Tages ({who})",
