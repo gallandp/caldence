@@ -1771,6 +1771,10 @@
       overflow: visible;
       z-index: 1;
       height: auto;
+    }
+    /* The open team list floats over the file bar below (z-index 16 in glass.css). */
+    .sidebar:has(:global(.switcher .list:not([hidden]))) {
+      z-index: 17;
       gap: 0.75rem;
       padding: 0.75rem;
     }

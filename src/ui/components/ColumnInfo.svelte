@@ -110,5 +110,7 @@
     line-height: 1.45;
     text-align: start;
     white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
   }
 </style>
