@@ -573,6 +573,8 @@ test('with a line the product pool shows people read-only with their line unit (
   await pickUnit(page, 'Team Alpha');
   await page.locator('#tab-team').click();
   await openPeoplePool(page);
+  await expect(page.locator('.pool > .hint')).toContainText('Add, rename or delete roles for all');
+  await expect(page.locator('.pool > .hint')).not.toContainText('people and roles');
   const people = page.getByRole('region', { name: 'People', exact: true });
   await expect(people).toBeVisible();
   await expect(people.getByText('not assigned yet')).toHaveCount(0);
