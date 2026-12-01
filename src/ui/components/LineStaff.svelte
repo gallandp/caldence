@@ -9,6 +9,7 @@
   import LinePersonAdd from './LinePersonAdd.svelte';
   import LinePersonDetail from './LinePersonDetail.svelte';
   import SkillsDialog from './SkillsDialog.svelte';
+  import StaffImportDialog from './StaffImportDialog.svelte';
   import UnitChip from './UnitChip.svelte';
 
   /**
@@ -20,7 +21,14 @@
     rows,
     unit,
     lineColumn = false,
-  }: { rows: StaffRow[]; unit: LineUnit; lineColumn?: boolean } = $props();
+    onOpenPrivacy,
+  }: {
+    rows: StaffRow[];
+    unit: LineUnit;
+    lineColumn?: boolean;
+    /** Opens the help on privacy from the staff import (#330). */
+    onOpenPrivacy?: () => void;
+  } = $props();
   const uid = $props.id();
 
   const ws = $derived($workspace);
@@ -99,6 +107,10 @@
   let adder: LinePersonAdd | undefined = $state();
   let skillsButton: HTMLButtonElement | undefined = $state();
   let addButton: HTMLButtonElement | undefined = $state();
+  // The staff import (#330) lives here, where the line's people are, as well as under Exchange.
+  let importOpen = $state(false);
+  let importButton: HTMLButtonElement | undefined = $state();
+  let imported = $state<number | null>(null);
   const columns = $derived(lineColumn ? 8 : 7);
 </script>
 
@@ -137,6 +149,9 @@
       {[
         $t('line.count', { n: filtered.length, m: rows.length }),
         shown.length < sorted.length ? $t('line.count.first', { n: shown.length }) : '',
+        imported === null
+          ? ''
+          : $t(imported === 1 ? 'staff.done.one' : 'staff.done', { n: imported }),
       ]
         .filter(Boolean)
         .join(' ')}
@@ -144,6 +159,12 @@
     <div class="actions">
       <button type="button" bind:this={addButton} onclick={() => adder?.show()}
         >{$t('line.person.add')}</button
+      >
+      <button
+        type="button"
+        bind:this={importButton}
+        data-staff-import
+        onclick={() => (importOpen = true)}>{$t('staff.open')}</button
       >
       <button
         type="button"
@@ -271,6 +292,19 @@
 </div>
 
 <SkillsDialog bind:this={skills} returnFocus={() => skillsButton?.focus()} />
+<StaffImportDialog
+  open={importOpen}
+  onclose={() => {
+    importOpen = false;
+    importButton?.focus();
+  }}
+  ondone={(n) => {
+    importOpen = false;
+    imported = n;
+    void tick().then(() => importButton?.focus());
+  }}
+  onprivacy={() => onOpenPrivacy?.()}
+/>
 <LinePersonAdd bind:this={adder} {unit} returnFocus={() => addButton?.focus()} />
 
 <style>
