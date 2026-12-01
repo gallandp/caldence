@@ -572,7 +572,7 @@
    * them). When not even "+n more" fits, the hours next to the day number still show that there
    * are meetings.
    */
-  /** Holidays, cadence and milestones: a day shows them all, before any meeting. */
+  /** Holidays and milestones: a day shows them all, before any meeting (sprints are bars). */
   const tagCount = (c: ReturnType<typeof cell>) =>
     (c.holiday ? 1 : 0) + (c.school ? 1 : 0) + c.milestones.length;
   function fitChips(c: ReturnType<typeof cell>): { shown: number; more: boolean } {
@@ -746,11 +746,13 @@
                       ></span>{/each}
                     <span class="top">
                       <span class="day" aria-hidden="true">{Number(date.slice(8, 10))}</span>
-                      {#if c.bars.some((b) => b.text)}<span class="bar-label" aria-hidden="true"
-                          >{c.bars
-                            .filter((b) => b.text)
-                            .map((b) => b.label)
-                            .join($t('cal.list.sep'))}</span
+                      {#if c.bars.some((b) => b.text)}{@const barText = c.bars
+                          .filter((b) => b.text)
+                          .map((b) => b.label)
+                          .join($t('cal.list.sep'))}<span
+                          class="bar-label"
+                          title={barText}
+                          aria-hidden="true">{barText}</span
                         >{/if}
                       {#if c.overlap}
                         <span class="warn" role="img" aria-label={$t('cal.overlap.mark')}>!</span>
