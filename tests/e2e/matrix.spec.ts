@@ -114,3 +114,25 @@ test('the matrix scrolls in its own box at 390 px (#396)', async ({ page }) => {
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });
+
+test('an empty matrix offers one way to assign members in both worlds (#17)', async ({ page }) => {
+  const ws = staffingWorkspace();
+  for (const team of ws.teams as unknown as { members: unknown[]; memberHours: object }[]) {
+    team.members = [];
+    team.memberHours = {};
+  }
+  ws.assignments = [];
+  await openWorkspaceFile(page, ws, 'empty-matrix.caldence.json');
+  await pickUnit(page, 'Payments');
+  await showView(page, 'Matrix');
+  const matrix = page.locator('.matrix');
+  await expect(matrix).toContainText('Nobody from the line works here yet.');
+  await expect(matrix.getByRole('table')).toHaveCount(0);
+  await matrix.getByRole('button', { name: 'Assign members' }).click();
+  await expect(page.locator('h2', { hasText: 'Staffing' })).toBeVisible();
+  // The line world shows the same empty state, not a table of empty cells.
+  await showView(page, 'Matrix');
+  await expect(matrix).toContainText('Nobody from the line works here yet.');
+  await expect(matrix.getByRole('table')).toHaveCount(0);
+  await expect(matrix.getByRole('button', { name: 'Assign members' })).toBeVisible();
+});

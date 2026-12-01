@@ -80,10 +80,18 @@ test('an inverted period shows an error and an empty period says so on export', 
   await panel(page).getByLabel('From', { exact: true }).fill('2027-06-01');
   await panel(page).getByLabel('To', { exact: true }).fill('2027-05-01');
   await expect(
-    panel(page).getByText('The start date must not be after the end date.'),
+    panel(page).locator('.field-error', {
+      hasText: 'The start date must not be after the end date.',
+    }),
   ).toBeVisible();
   await expect(button).toBeDisabled();
+  // The reason sits at the button and is its description.
+  await expect(panel(page).locator('[data-export-reason]')).toBeVisible();
+  await expect(button).toHaveAccessibleDescription(
+    'The start date must not be after the end date.',
+  );
   await panel(page).getByLabel('To', { exact: true }).fill('2027-06-30');
+  await expect(panel(page).locator('[data-export-reason]')).toHaveCount(0);
   await expect(button).toBeEnabled();
   await panel(page).getByLabel('From', { exact: true }).fill('1999-01-01');
   await panel(page).getByLabel('To', { exact: true }).fill('1999-01-02');
@@ -217,7 +225,7 @@ test('a time zone this browser does not know still loads, is flagged and blocks 
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Settings' }).click();
-  const zone = page.getByLabel('Time zone');
+  const zone = page.getByLabel('Time zone', { exact: true });
   await expect(zone).toHaveAttribute('aria-invalid', 'true');
   await expect(zone).toHaveAccessibleDescription(/does not know the time zone Mitteleuropa/);
   await expect(page.getByLabel('Region')).not.toHaveAttribute('aria-invalid');

@@ -191,7 +191,7 @@ test('the frame step sets time zone and horizon for the workspace', async ({ pag
   await dialog.getByRole('button', { name: 'Create team' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Vienna');
+  await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('Europe/Vienna');
   await expect(page.getByLabel('Planning until')).toHaveValue('2027-12-31');
 });
 

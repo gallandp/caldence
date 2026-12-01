@@ -3,8 +3,10 @@
   import { get } from 'svelte/store';
   import { areaShare } from '../../core/areaCosts';
   import { costPerCadence, meetingCost, unitCostSummary } from '../../core/cost';
-  import { duplicateEvent, removeEvent, upsertEvent } from '../../core/edit';
-  import { areaAsTeam, participantName, type CalEvent } from '../../core/model';
+  import { addItem, duplicateEvent, removeEvent, upsertEvent } from '../../core/edit';
+  import { applyTemplateToTeam } from '../../core/template';
+  import { builtinTemplate, type BuiltinTemplateId } from '../../data/templates';
+  import { areaAsTeam, participantName, type CalEvent, type Workspace } from '../../core/model';
   import { effectiveDuration } from '../../core/recurrence';
   import { validate } from '../../core/validate';
   import { nextDates } from '../../core/views';
@@ -42,7 +44,7 @@
   } from '../meetings/table';
   import { fieldErrors } from '../state/form';
   import { applyOwn, isOwnChange } from '../state/problems.svelte';
-  import { activeTeamId, index, workspace } from '../state/workspace';
+  import { activeTeamId, index, localToday, workspace } from '../state/workspace';
   import { presenting } from '../state/present';
   import WhatIfSheet, { type WhatIfTarget } from '../components/WhatIfSheet.svelte';
 
@@ -66,7 +68,18 @@
   /** The meeting a drill-in pointed at; highlighted until the unit changes. */
   let pointed = $state<string | undefined>();
 
-  const { canUndo } = workspace;
+  const { previous } = workspace;
+  /** The page's Undo works only when the last change touched this page (review finding 16). */
+  const unitOf = (ws: Workspace, id: string) =>
+    JSON.stringify([
+      ws.teams.find((x) => x.id === id) ?? ws.areas.find((x) => x.id === id),
+      ws.categories,
+    ]);
+  const canUndoHere = $derived(
+    !!$previous &&
+      !!$activeTeamId &&
+      unitOf($previous, $activeTeamId) !== unitOf($workspace, $activeTeamId),
+  );
 
   /** With an area selected, its own meetings: the area is planned like a team (see areaAsTeam). */
   const area = $derived($workspace.areas.find((x) => x.id === $activeTeamId));
@@ -313,6 +326,32 @@
     };
   }
 
+  /**
+   * Adds a meeting. A file without categories first gets a default one, so a new product never
+   * hits a locked button (review finding 1); it can be renamed or deleted below.
+   */
+  function add() {
+    if (categories.length === 0 && !get(presenting)) {
+      const result = commit((ws) =>
+        addItem(ws, 'categories', { name: $t('meet.category.default'), colour: PALETTE[0]!.hex }),
+      );
+      if (!result.ok) return;
+    }
+    open(blankEvent(), 'add');
+  }
+
+  /** Bundled templates offered to an empty team: those without an area level. */
+  const STARTERS = ['scrum', 'kanban'] as const;
+  let templateError = $state('');
+  function useTemplate(id: BuiltinTemplateId) {
+    if (!team) return;
+    const teamId = team.id;
+    const result = commit((ws) =>
+      applyTemplateToTeam(ws, builtinTemplate(id, get(locale)), teamId, localToday()),
+    );
+    templateError = result.ok ? '' : (result.errors[0]?.key ?? 'error.type');
+  }
+
   /** While presenting, the pencil changes a meeting only as a what-if (M1). */
   let whatIf = $state.raw<WhatIfTarget | null>(null);
   // Presenting starts: an open form would edit the file behind the presentation's back.
@@ -407,15 +446,7 @@
     {/if}
     <div class="card">
       <div class="toolbar" data-no-print>
-        <button
-          type="button"
-          class="primary add"
-          data-add
-          data-no-present
-          disabled={categories.length === 0}
-          aria-describedby={categories.length === 0 ? 'meet-needs-category' : undefined}
-          onclick={() => open(blankEvent(), 'add')}
-        >
+        <button type="button" class="primary add" data-add data-no-present onclick={add}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {$t('meet.add')}
         </button>
@@ -459,7 +490,7 @@
           type="button"
           class="undo"
           data-tip={$t('meet.undo')}
-          disabled={!$canUndo}
+          disabled={!canUndoHere}
           onclick={() => workspace.undo()}
           ><svg viewBox="0 0 24 24" aria-hidden="true" class="m-only"
             ><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg
@@ -497,10 +528,6 @@
         {horizon}
         {onOpenDay}
       />
-      {#if categories.length === 0}
-        <p class="empty" id="meet-needs-category">{$t('meet.needsCategory')}</p>
-      {/if}
-
       {#if editing}
         <p class="empty" id="meet-open-note">{$t('meet.openform')}</p>
         {#key editing.key}
@@ -517,7 +544,7 @@
         {/key}
       {/if}
 
-      {#if team.events.length === 0 && area && !editing}
+      {#if team.events.length === 0 && area && !editing && !$presenting}
         <section class="area-empty" aria-labelledby="{uid}-area-empty">
           <h3 id="{uid}-area-empty">{$t('area.empty.meetings.title')}</h3>
           <p>
@@ -529,12 +556,28 @@
               }}
             />
           </p>
-          <button
-            type="button"
-            class="primary"
-            disabled={categories.length === 0}
-            onclick={() => open(blankEvent(), 'add')}>{$t('area.empty.meetings.add')}</button
+          <button type="button" class="primary" onclick={add}
+            >{$t('area.empty.meetings.add')}</button
           >
+        </section>
+      {:else if team.events.length === 0 && $presenting}
+        <p class="empty">{$t('meet.empty.presenting')}</p>
+      {:else if team.events.length === 0 && !editing}
+        <section class="area-empty" data-meet-empty aria-labelledby="{uid}-empty">
+          <h3 id="{uid}-empty">{$t('meet.empty.title')}</h3>
+          <p>{$t('meet.empty.text')}</p>
+          <div class="starts">
+            {#each STARTERS as id (id)}
+              <button
+                type="button"
+                class="secondary"
+                data-template={id}
+                onclick={() => useTemplate(id)}
+                >{$t('meet.empty.template', { name: builtinTemplate(id, $locale).name })}</button
+              >
+            {/each}
+          </div>
+          {#if templateError}<p class="field-error" role="alert">{$t(templateError)}</p>{/if}
         </section>
       {:else if team.events.length === 0}
         <p class="empty">{$t('meet.empty')}</p>
@@ -887,6 +930,11 @@
   }
   .empty {
     color: var(--text-muted);
+  }
+  .starts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   /* The live region stays in the tree while empty, so its message is announced. */
   .status:empty {

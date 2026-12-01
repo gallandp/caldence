@@ -281,7 +281,7 @@ test('teams without meetings show a hint that leads to the Meetings view', async
   await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
   await expect(panel(page).getByText('There are no meetings yet')).toBeVisible();
   await expect(panel(page).getByRole('grid')).toBeVisible();
-  await panel(page).getByRole('button', { name: 'Go to Meetings' }).click();
+  await panel(page).getByRole('button', { name: 'Set up meetings' }).click();
   await expect(page.getByRole('tab', { name: 'Meetings & cadence', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',

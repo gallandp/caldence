@@ -52,7 +52,7 @@ test('effect check while staffing a person on a demand (#320)', async ({ page })
   );
   await expect(dialog.locator('[data-impact-state]')).toHaveAttribute('data-impact-state', 'under');
   await expect(dialog.locator('[data-impact-state]')).toContainText(
-    'Below the minimum commitment: of it in Team Delta, 88% in meetings. From 0.3 FTE, Alex spends at most 60% there in meetings.',
+    'Below the minimum commitment: in Team Delta, 88% of this time goes to meetings. From 0.3 FTE, Alex spends at most 60% there in meetings.',
   );
   await expect(dialog.locator('[data-impact-overall]')).toContainText('Alex overall afterwards:');
 

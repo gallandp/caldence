@@ -268,6 +268,23 @@
   );
   // An area without own meetings: its teams' meetings are in their own files, so the ZIP leads.
   const areaEmpty = $derived(noMeetings && chosenIsArea && canShareAll);
+  /** Why the export button is off, shown at the button and named by its aria-describedby. */
+  const exportReason = $derived(
+    canExport
+      ? ''
+      : teams.length === 0
+        ? $t('exchange.export.none')
+        : !zoneKnown
+          ? $t('exchange.zone.unknown', { zone: ws.settings.timezone })
+          : rangeInvalid
+            ? $t(inverted ? 'exchange.export.range' : 'exchange.export.dateRequired')
+            : noMeetings
+              ? $t(areaEmpty ? 'exchange.export.areaEmpty' : 'exchange.export.empty', {
+                  name: chosen?.name ?? '',
+                  zip: zipLabel,
+                })
+              : '',
+  );
 
   async function shareAll() {
     if (!canShareAll) return;
@@ -674,23 +691,16 @@
           type="submit"
           class:primary={!areaEmpty}
           disabled={!canExport}
-          aria-describedby={!zoneKnown
-            ? `${uid}-zone-hint`
-            : noMeetings
-              ? `${uid}-empty-hint`
-              : undefined}>{$t('exchange.export.button')}</button
+          aria-describedby={exportReason ? `${uid}-export-reason` : undefined}
+          >{$t('exchange.export.button')}</button
         >
         <button type="button" class:primary={areaEmpty} disabled={!canShareAll} onclick={shareAll}
           >{zipLabel}</button
         >
       </div>
-      {#if noMeetings}
-        <p class="empty" id="{uid}-empty-hint">
-          {$t(areaEmpty ? 'exchange.export.areaEmpty' : 'exchange.export.empty', {
-            name: chosen?.name ?? '',
-            zip: zipLabel,
-          })}
-        </p>
+      <!-- Why Export is off, right at the button (not only far above it). -->
+      {#if exportReason}
+        <p class="reason" id="{uid}-export-reason" data-export-reason>{exportReason}</p>
       {/if}
     </form>
   </section>
@@ -882,6 +892,14 @@
   .help,
   .empty {
     color: var(--text-muted);
+  }
+  .reason {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface-2, var(--surface));
+    color: var(--text);
   }
   section {
     margin-block: calc(var(--space) * 1.5);

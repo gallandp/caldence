@@ -280,8 +280,21 @@
                   <span class="skill role-only">{name}</span>
                   <small>{$t('demand.roleOnly')}</small>
                 {/if}
-                {#if d.skillId && d.roleId !== defaultRole}
-                  <small>{$t('demand.asRole', { role: roleName(d.roleId) })}</small>
+                {#if d.skillId}
+                  <small data-demand-role>{$t('demand.asRole', { role: roleName(d.roleId) })}</small
+                  >
+                  <small class="fits" class:none={row.fits.length === 0} data-demand-fits
+                    >{$t(
+                      row.fits.length === 0
+                        ? 'demand.fits.none'
+                        : row.fits.length === 1
+                          ? 'demand.fits.one'
+                          : 'demand.fits.other',
+                      {
+                        n: row.fits.length,
+                      },
+                    )}</small
+                  >
                 {/if}
               </span>
               <span class="nums">
@@ -576,6 +589,14 @@
     color: var(--text-muted);
     font-size: 0.8rem;
   }
+  .what small.fits {
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .what small.fits.none {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
   .skill {
     max-width: 100%;
     padding: 0.1rem 0.6rem;
@@ -726,10 +747,11 @@
     text-underline-offset: 0.2em;
     cursor: pointer;
   }
+  /* One full-width column: side by side the boxes got too narrow to read (#5). */
   .why {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: 0.75rem;
+    max-width: 40rem;
     margin-bottom: 1rem;
   }
   .why[hidden] {

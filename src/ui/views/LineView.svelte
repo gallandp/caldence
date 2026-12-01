@@ -32,11 +32,14 @@
     unit,
     page = 'overview',
     onOpen,
+    onOpenPrivacy,
   }: {
     unit: LineUnit;
     /** The line world's pages (#394): the unit's overview, its staff, its staffing. */
     page?: 'overview' | 'people' | 'staffing';
     onOpen: (selection: string) => void;
+    /** Opens the help on privacy from the staff import (#330). */
+    onOpenPrivacy?: () => void;
   } = $props();
 
   const ws = $derived($workspace);
@@ -141,7 +144,7 @@
     <LineProducts {unit} {onOpen} />
   {:else if page === 'people' && showStaff}
     <section aria-label={$t('view.people')}>
-      <LineStaff {rows} {unit} lineColumn={group} />
+      <LineStaff {rows} {unit} lineColumn={group} {onOpenPrivacy} />
     </section>
   {:else if page === 'staffing' && showStaff}
     <section aria-label={$t('view.staffing')}>
