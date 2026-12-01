@@ -30,7 +30,7 @@
   /* Blur only on surfaces without fixed-position children: backdrop-filter would anchor the person
    card and the undo toast inside view cards to the card instead of the window. Cards rely on
    the opaque-enough glass colour alone. */
-  #app :is(.content > .bar:not(.context), .start, .tabbar) {
+  #app :is(.start, .tabbar) {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
   }
@@ -42,10 +42,10 @@
   }
 
   /* Sidebar: a dark pane of glass that floats beside the content. */
+  /* No blur on the sidebar and the file bar: re-blurring them on every paint cost ~10% of the
+     open budget on the perf fixture; their glass colour is nearly opaque anyway. */
   #app .sidebar {
     background: var(--side-glass);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
   }
   @media (min-width: 60.0625rem) {
     #app .sidebar {
