@@ -759,7 +759,9 @@
       >
       <!-- Built only when unfolded: a pool of ~500 people costs a slow device a second (#315). -->
       {#if poolOpen}
-        <p class="hint">{$t('team.pool.hint', { team: team.name })}</p>
+        <p class="hint">
+          {$t(withLine ? 'team.pool.hintLine' : 'team.pool.hint', { team: team.name })}
+        </p>
         <div class="cards">
           <!-- Outside the key blocks: the lists keep focus while they change the workspace. -->
           <div class="card">
