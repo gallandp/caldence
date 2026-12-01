@@ -115,6 +115,19 @@
     );
   });
   const weekDays = $derived(Array.from({ length: 7 }, (_, d) => addDays(mondayOf(cursor), d)));
+  /** Whether no day of the shown week has a meeting: one line then says so instead of seven. */
+  const weekEmpty = $derived(weekDays.every((d) => !inHorizon(d) || itemsOf(d).length === 0));
+
+  /** A day heading of the week: weekday, day and month; the week label above names the year. */
+  function formatWeekDay(d: ISODate): string {
+    const [y, m, day] = d.split('-').map(Number) as [number, number, number];
+    return new Intl.DateTimeFormat($locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(y, m - 1, day)));
+  }
 
   const periodLabel = $derived(
     mode === 'month'
@@ -232,6 +245,18 @@
     return $t('cal.legend.all');
   }
 
+  /** Whether a day of the shown month shows meeting hours, which the legend then explains. */
+  const monthHasHours = $derived(
+    weeks.some((days) =>
+      days.some(
+        (d) =>
+          d.slice(0, 7) === cursor.slice(0, 7) &&
+          inHorizon(d) &&
+          (byDate[d] ?? []).some((o) => !o.skippedHoliday),
+      ),
+    ),
+  );
+
   /** Categories of the meetings shown in the month, in the order of the category list. */
   const legend = $derived.by(() => {
     const used: Record<string, true> = {};
@@ -274,6 +299,8 @@
     const school = inside ? $index.schoolHolidays.get(date)?.[$locale] : undefined;
     const cadence: string[] = [];
     const milestones: string[] = [];
+    /** One bar segment per team whose cadence runs on this day; labelled where a row or period starts. */
+    const bars: { key: string; label: string; start: boolean; end: boolean; text: boolean }[] = [];
     if (inside) {
       const several = markerTeams.length > 1;
       const withTeam = (label: string, team: string) =>
@@ -281,10 +308,21 @@
       for (const team of markerTeams) {
         const length = team.cadence.lengthWeeks * 7;
         const diff = diffDays(date, team.cadence.start);
-        if (length > 0 && diff >= 0 && diff % length === 0) {
-          const n = cadenceNumber(team, date) ?? 1;
-          const label = $t(`cal.cadence.${team.cadence.kind}`, { n: formatNumber($locale, n, 0) });
-          cadence.push(withTeam(label, team.name));
+        if (length > 0 && diff >= 0) {
+          const n = cadenceNumber(team, date) ?? Math.floor(diff / length) + 1;
+          const label = withTeam(
+            $t(`cal.cadence.${team.cadence.kind}`, { n: formatNumber($locale, n, 0) }),
+            team.name,
+          );
+          const start = diff % length === 0;
+          if (start) cadence.push(label);
+          bars.push({
+            key: team.id,
+            label,
+            start,
+            end: (diff + 1) % length === 0,
+            text: start || weekday(date) === 1,
+          });
         }
         for (const cycle of team.cycles)
           for (const m of cycle.milestones)
@@ -319,13 +357,17 @@
     if (nonWork) parts.push($t('cal.nonwork'));
     if (holiday) parts.push($t('cal.holiday', { name: holiday }));
     if (school) parts.push($t('cal.school', { name: school }));
-    parts.push(...cadence, ...milestones.map((name) => $t('cal.milestone', { name })));
+    parts.push(
+      ...bars.map((b) => b.label),
+      ...milestones.map((name) => $t('cal.milestone', { name })),
+    );
     if (showLoad) parts.push(hours, meetings);
     return {
       inside,
       holiday,
       school,
       cadence,
+      bars,
       milestones,
       showLoad,
       hours,
@@ -532,7 +574,7 @@
    */
   /** Holidays, cadence and milestones: a day shows them all, before any meeting. */
   const tagCount = (c: ReturnType<typeof cell>) =>
-    (c.holiday ? 1 : 0) + (c.school ? 1 : 0) + c.cadence.length + c.milestones.length;
+    (c.holiday ? 1 : 0) + (c.school ? 1 : 0) + c.milestones.length;
   function fitChips(c: ReturnType<typeof cell>): { shown: number; more: boolean } {
     const all = c.chips.length;
     // The compact grid shows a dot for every meeting.
@@ -694,8 +736,22 @@
                   >
                     <!-- The visible text is repeated in full for assistive technology. -->
                     <span class="sr-only">{c.label}</span>
+                    <!-- A sprint or period is a thin bar along the top of its days; it costs no row height. -->
+                    {#each c.bars as bar, i (bar.key)}<span
+                        class="bar"
+                        class:start={bar.start}
+                        class:end={bar.end}
+                        style:--i={i}
+                        aria-hidden="true"
+                      ></span>{/each}
                     <span class="top">
                       <span class="day" aria-hidden="true">{Number(date.slice(8, 10))}</span>
+                      {#if c.bars.some((b) => b.text)}<span class="bar-label" aria-hidden="true"
+                          >{c.bars
+                            .filter((b) => b.text)
+                            .map((b) => b.label)
+                            .join($t('cal.list.sep'))}</span
+                        >{/if}
                       {#if c.overlap}
                         <span class="warn" role="img" aria-label={$t('cal.overlap.mark')}>!</span>
                       {/if}
@@ -706,8 +762,6 @@
                     <span class="visual" aria-hidden="true">
                       {#if c.holiday}<span class="tag holiday">{c.holiday}</span>{/if}
                       {#if c.school}<span class="tag school">{c.school}</span>{/if}
-                      {#each c.cadence as label, i (i)}<span class="tag cadence">{label}</span
-                        >{/each}
                       {#each c.milestones as name, i (i)}<span class="tag milestone"
                           ><span class="diamond"></span>{name}</span
                         >{/each}
@@ -762,18 +816,23 @@
           {/each}
         </ul>
       {/if}
-      <p>
-        {hoursKey}
-      </p>
+      {#if monthHasHours}
+        <p>
+          {hoursKey}
+        </p>
+      {/if}
     </div>
   {:else if mode === 'week'}
+    {#if weekEmpty}
+      <p class="week-empty">{$t('cal.week.none')}</p>
+    {/if}
     <div class="week">
       {#each weekDays as date (date)}
         {@const items = inHorizon(date) ? itemsOf(date) : []}
         {@const overlaps = inHorizon(date) ? overlapsOf(date) : []}
         <section class="weekday" class:today={date === localToday()}>
           <div class="when">
-            <h3>{formatDisplayDate($locale, date, 'long')}</h3>
+            <h3>{formatWeekDay(date)}</h3>
             {#if items.some((i) => !i.skipped)}
               <span class="sum"
                 >{$t('cal.hours', { hours: formatNumber($locale, loads.get(date) ?? 0, 1) })}</span
@@ -803,7 +862,7 @@
             {#if !inHorizon(date)}
               <p class="muted-text">{$t('cal.outside')}</p>
             {:else if items.length === 0}
-              <p class="muted-text">{$t('cal.day.none')}</p>
+              {#if !weekEmpty}<p class="muted-text quiet">{$t('cal.day.free')}</p>{/if}
             {:else}
               <DayItemList {items} onedit={onEditMeeting ? edit : undefined} />
             {/if}
@@ -1012,16 +1071,46 @@
     text-overflow: ellipsis;
     border: 1px solid transparent;
   }
+  /* Holidays stay readable but quiet: a tinted surface with body text, not a signal colour. */
   .holiday {
-    background: var(--danger-soft);
-    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+    color: var(--text);
   }
   .school {
-    background: var(--warn-soft);
-    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+    color: var(--text-muted);
   }
-  .cadence {
-    background: var(--accent-soft);
+  /* A sprint or period is a quiet bar along the top of its days, labelled where it or a row starts. */
+  .bar {
+    position: absolute;
+    top: calc(var(--i) * 0.4rem);
+    left: 0;
+    right: 0;
+    height: 0.3rem;
+    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    pointer-events: none;
+  }
+  .bar.start {
+    left: 0.35rem;
+    border-top-left-radius: 999px;
+    border-bottom-left-radius: 999px;
+  }
+  .bar.end,
+  td:last-child .bar {
+    right: 0.35rem;
+  }
+  .bar.end {
+    border-top-right-radius: 999px;
+    border-bottom-right-radius: 999px;
+  }
+  .bar-label {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.72rem;
+    font-weight: 650;
     color: var(--accent-text);
   }
   .milestone {
@@ -1098,6 +1187,7 @@
     }
     .load,
     .tag,
+    .bar-label,
     .more {
       display: none;
     }
@@ -1172,6 +1262,13 @@
     border-radius: 50%;
     background: var(--c);
   }
+  .week-empty {
+    margin: 0 0 0.75rem;
+    color: var(--text-muted);
+  }
+  .quiet {
+    font-size: 0.85rem;
+  }
   .legend p {
     margin: 0 0 0 auto;
   }
@@ -1182,7 +1279,7 @@
   }
   .weekday {
     display: grid;
-    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr);
     gap: 0.5rem 1.25rem;
     padding: 0.9rem 1rem;
     border-bottom: 1px solid var(--border);
@@ -1205,6 +1302,9 @@
   }
   .when h3 {
     flex-basis: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .when .warn {
     font-size: 0.85rem;
@@ -1252,6 +1352,9 @@
     }
     .tag {
       border-color: CanvasText;
+    }
+    .bar {
+      background: CanvasText;
     }
     .legend i {
       background: CanvasText;

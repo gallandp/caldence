@@ -104,7 +104,7 @@ test('the week view marks the overlap of the chosen person and names the meeting
   await panel(page).getByRole('button', { name: 'Week', exact: true }).click();
   const dayOf = (name: string) =>
     panel(page).locator('section', { has: page.getByRole('heading', { name }) });
-  const thursday = dayOf('Thursday, January 7, 2027');
+  const thursday = dayOf('Thursday, January 7');
   // The "!" is decorative here: the overlap line below carries the meaning for screen readers.
   const mark = (scope: Locator) => scope.locator('.when .warn[aria-hidden="true"]');
   await expect(mark(thursday)).toHaveCount(0);
@@ -213,7 +213,7 @@ test('toolbar: previous, today, next and the week view', async ({ page }) => {
   await expect(label).toContainText('Week 10');
   await expect(panel(page).getByRole('heading', { level: 3 })).toHaveCount(7);
   const tuesday = panel(page).locator('section', {
-    has: page.getByRole('heading', { name: 'Tuesday, March 9, 2027' }),
+    has: page.getByRole('heading', { name: 'Tuesday, March 9' }),
   });
   await expect(tuesday).toContainText('09:30');
   await expect(tuesday).toContainText('Weekly Sync');
@@ -385,7 +385,7 @@ test('the month fits a laptop screen and keeps its roomy rows on large ones', as
     })
     .toBeLessThanOrEqual(800);
   // A day with a cadence tag and a meeting keeps the tag; the hours still show the meeting.
-  await expect(cellOf(page, '2027-05-13').locator('.tag')).toHaveText('Sprint 10');
+  await expect(cellOf(page, '2027-05-13').locator('.bar-label')).toHaveText('Sprint 10');
   await expect(cellOf(page, '2027-05-13').locator('.chip')).toHaveCount(0);
   await expect(cellOf(page, '2027-05-13')).toContainText('5.0 h');
 
@@ -515,4 +515,42 @@ test('the legend names exactly the categories of the meetings shown in the month
   expect(expected.length).toBeGreaterThan(0);
   await expect(legend.getByRole('listitem')).toHaveText(expected);
   await expect(panel(page)).toContainText('= meeting hours of the day (all people)');
+});
+
+test('an empty week says so once, and day headings leave out the year', async ({ page }) => {
+  await openCalendar(page, '2027-01-01');
+  await panel(page).getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(panel(page).locator('.week-empty')).toHaveText('No meetings this week.');
+  await expect(panel(page)).not.toContainText('No meetings on this day.');
+  const headings = panel(page).locator('.weekday h3');
+  await expect(headings).toHaveCount(7);
+  for (const h of await headings.allTextContents()) expect(h).not.toMatch(/\d{4}/);
+});
+
+test('a week with meetings has no summary line; a free day has a short quiet note', async ({
+  page,
+}) => {
+  await openCalendar(page, '2027-01-15');
+  await panel(page).getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(panel(page).locator('.week-empty')).toHaveCount(0);
+  await expect(panel(page).locator('.quiet').first()).toHaveText('No meetings');
+});
+
+test('a sprint is a bar across its days, labelled at its start and on each row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await openCalendar(page, '2027-01-15');
+  // Sprint 1 runs from Thursday 2027-01-07 for two weeks; each day carries its bar segment.
+  for (const day of ['07', '08', '11', '20'])
+    await expect(cellOf(page, `2027-01-${day}`).locator('.bar')).toHaveCount(1);
+  await expect(cellOf(page, '2027-01-07').locator('.bar.start')).toHaveCount(1);
+  await expect(cellOf(page, '2027-01-20').locator('.bar.end')).toHaveCount(1);
+  // Labelled at its start and on the first day of each further week row only.
+  await expect(cellOf(page, '2027-01-07').locator('.bar-label')).toHaveText('Sprint 1');
+  await expect(cellOf(page, '2027-01-08').locator('.bar-label')).toHaveCount(0);
+  await expect(cellOf(page, '2027-01-11').locator('.bar-label')).toHaveText('Sprint 1');
+  await expect(cellOf(page, '2027-01-21').locator('.bar-label')).toHaveText('Sprint 2');
+  // Screen readers hear the sprint on every day of it.
+  await expect(cellOf(page, '2027-01-08').locator('.sr-only').first()).toContainText('Sprint 1');
 });

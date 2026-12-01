@@ -618,6 +618,8 @@
   "cal.overlap.mark": "Has overlap",
   "cal.overlap": "Overlap: {a} ({teamA}) and {b} ({teamB})",
   "cal.day.close": "Close details",
+  "cal.week.none": "No meetings this week.",
+  "cal.day.free": "No meetings",
   "cal.day.none": "No meetings on this day.",
   "cal.legend": "Categories",
   "cal.legend.hours": "{hours} = meeting hours of the day ({who})",
