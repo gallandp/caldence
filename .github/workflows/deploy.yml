@@ -26,7 +26,7 @@ on:
         type: choice
         options: [stable, v2]
       rollback:
-        description: Manual rollback: upload straight to the root, skip next/ and never roll back
+        description: Manual rollback (upload straight to the root, skip next/, never roll back)
         required: false
         default: false
         type: boolean
