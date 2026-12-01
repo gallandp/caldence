@@ -981,14 +981,14 @@
   }
   .part-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 5rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr) 10rem 2.5rem;
     grid-template-areas: 'role share remove';
     gap: 0.4rem;
     align-items: center;
     max-width: 34rem;
   }
   .in-area .part-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem) 5rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem) 10rem 2.5rem;
     grid-template-areas: 'role who share remove';
     max-width: 44rem;
   }
@@ -1073,7 +1073,7 @@
       display: none;
     }
     .in-area .parts .part-grid {
-      grid-template-columns: minmax(0, 1fr) 5rem 2.5rem;
+      grid-template-columns: minmax(0, 1fr) 10rem 2.5rem;
       grid-template-areas:
         'role role remove'
         'who share .';
