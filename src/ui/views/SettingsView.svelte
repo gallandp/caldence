@@ -796,11 +796,11 @@
 
   <section aria-labelledby="set-browser">
     <h3 id="set-browser">{$t('settings.browser')}</h3>
-    <p class="help">{$t('settings.browser.help')}</p>
+    <p class="help" id="note-browser">{$t('settings.browser.help')}</p>
     <div class="grid">
       <div class="field">
         <label for="set-lang">{$t('lang.label')}</label>
-        <select id="set-lang" value={$locale} onchange={lang}>
+        <select id="set-lang" value={$locale} onchange={lang} aria-describedby="note-browser">
           {#each ['de', 'en'] as option (option)}
             <option value={option} lang={option}>{$t('lang.name.' + option)}</option>
           {/each}

@@ -148,7 +148,8 @@ export const PARAGRAPHS: Record<string, Record<string, Label>> = {
   },
   'help.templates.people': { teamView: 'view.team' },
   'help.views.settings': {
-    general: 'settings.general',
+    file: 'settings.file',
+    browser: 'settings.browser',
     language: 'lang.label',
     appearance: 'theme.label',
     region: 'settings.region',
