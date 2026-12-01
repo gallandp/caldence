@@ -7,7 +7,7 @@
    */
   import { translate as t } from '../../i18n';
 
-  let { text }: { text: string } = $props();
+  let { text, label }: { text: string; label: string } = $props();
 
   const uid = $props.id();
   let button: HTMLButtonElement | undefined = $state();
@@ -36,7 +36,7 @@
 <button
   type="button"
   class="info"
-  aria-label={$t('load.col.info')}
+  aria-label={$t('load.col.info', { name: label })}
   aria-expanded={open}
   aria-controls="{uid}-info"
   popovertarget="{uid}-info"

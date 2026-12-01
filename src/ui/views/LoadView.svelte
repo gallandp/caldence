@@ -530,7 +530,7 @@
               >{$t('load.col.fte')}<span class="arrow" aria-hidden="true"
                 >{sortBy === 'share' ? '↓' : ''}</span
               ></button
-            ><ColumnInfo text={$t('load.col.fte.info')} /></span
+            ><ColumnInfo label={$t('load.col.fte')} text={$t('load.col.fte.info')} /></span
           >
         </th>
         {#if hereId}
@@ -538,6 +538,7 @@
           <th scope="col" class="num">
             <span class="th"
               >{hereLabel}<ColumnInfo
+                label={hereLabel}
                 text={area
                   ? $t('load.col.hereArea.info', { name: area.name })
                   : $t('load.col.here.info')}
@@ -552,6 +553,7 @@
                 >{sortBy === 'free' ? '↓' : ''}</span
               ></button
             ><ColumnInfo
+              label={$t('load.col.free')}
               text={$t('load.col.free.info', { max: formatPercent($locale, maxFte) })}
             /></span
           >

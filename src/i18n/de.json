@@ -1945,7 +1945,7 @@
   "help.worlds.matrix.title": "Die Matrix",
   "help.worlds.matrix": "{matrix} stellt die Linienteams den {levelTeamsDat} gegenüber: Jede Zelle zeigt die Zusagen zwischen ihnen. Sie steht in beiden Welten, sobald die Datei eine Linie hat. Namen mit farbigem Punkt führen in die andere Welt, zum Beispiel das Linienteam neben einem Mitglied; der Link oben auf der Seite führt dann zurück.",
   "help.worlds.none": "Eine Datei ohne Linie hat nur die Welt Produkte, und nichts davon erscheint.",
-  "load.col.info": "Erklärung",
+  "load.col.info": "Erklärung: {name}",
   "load.col.fte.info": "Alle Termine der Person, gemessen an all ihren Wochenstunden (höchstens den Standard-Wochenstunden aus den Einstellungen). In jeder Auswahl gleich. Sortiert die Tabelle.",
   "load.col.here.info": "Nur die Termine hier, gemessen an den Wochenstunden hier.",
   "load.col.hereArea.info": "Nur die Termine in {name}, gemessen an den Wochenstunden dort.",

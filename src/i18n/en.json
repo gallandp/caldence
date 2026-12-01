@@ -1945,7 +1945,7 @@
   "help.worlds.matrix.title": "The matrix",
   "help.worlds.matrix": "{matrix} puts the line teams against the {levelTeamsLc}: each cell shows the commitments between them. It is in both worlds as soon as the file has a line. Names with a coloured dot lead into the other world, for example the line team next to a member; the link at the top of the page then leads back.",
   "help.worlds.none": "A file without a line has only the products world, and none of this shows.",
-  "load.col.info": "Explanation",
+  "load.col.info": "Explanation: {name}",
   "load.col.fte.info": "All of the person's meetings, measured against all their weekly hours (at most the default hours per week from Settings). The same in every scope. Sorts the table.",
   "load.col.here.info": "Only the meetings here, measured against the weekly hours here.",
   "load.col.hereArea.info": "Only the meetings in {name}, measured against the weekly hours there.",
