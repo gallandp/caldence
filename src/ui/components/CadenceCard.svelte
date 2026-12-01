@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { mondayOf } from '../../core/date';
+  import { diffDays, mondayOf } from '../../core/date';
   import { setAreaCadence, setCadenceLength, shiftedDays, updateTeam } from '../../core/edit';
   import type { Area, Cadence, Team } from '../../core/model';
   import { formatDisplayDate, locale, translate as t } from '../../i18n';
   import { Problems } from '../state/problems.svelte';
-  import { activeTeamId, localToday } from '../state/workspace';
+  import { activeTeamId, localToday, workspace } from '../state/workspace';
   import { movedText } from '../meetings/rules';
   import FieldError from './FieldError.svelte';
   import WhatIfSheet from './WhatIfSheet.svelte';
@@ -26,12 +26,47 @@
   onMount(() => activeTeamId.subscribe(() => (open = false)));
   const showFields = $derived(open || Object.keys(problems.errors).length > 0);
 
+  /** The unit's cadence, cycles and meetings when the fields opened; Cancel brings them back. */
+  let before = $state.raw<(Pick<Team, 'cadence' | 'events'> & { areaCadence?: Cadence }) | null>(
+    null,
+  );
+  function snapshot() {
+    before = structuredClone({
+      cadence: team.cadence,
+      events: team.events,
+      areaCadence: area?.cadence,
+    });
+  }
+
   /** Closing drops errors and unsaved drafts; the saved cadence stays. */
   function toggle() {
-    if (!showFields) return (open = true);
+    if (!showFields) {
+      snapshot();
+      return (open = true);
+    }
     problems.errors = {};
     problems.epoch++;
     open = false;
+    before = null;
+  }
+
+  /** Takes back every change made since the fields opened (review finding 14). */
+  function cancel() {
+    const saved = before;
+    const id = team.id;
+    if (saved) {
+      commit('cadence-cancel', $t('team.cadence'), (ws) => ({
+        ...ws,
+        teams: ws.teams.map((x) =>
+          x.id === id ? { ...x, cadence: saved.cadence, events: saved.events } : x,
+        ),
+        areas: ws.areas.map((x) =>
+          x.id === id ? { ...x, cadence: saved.areaCadence, events: saved.events } : x,
+        ),
+      }));
+    }
+    moved = undefined;
+    toggle();
   }
 
   const cadenceKinds = ['sprint', 'flow', 'pi'] as const;
@@ -70,6 +105,7 @@
     if (!area) return;
     const id = area.id;
     const cadence: Cadence = { kind: 'pi', lengthWeeks: 10, start: mondayOf(localToday()) };
+    snapshot();
     if (commit('cadence-kind', $t('team.cadence'), (ws) => setAreaCadence(ws, id, cadence)))
       open = true;
   }
@@ -108,6 +144,25 @@
   let moved = $state<{ text: string; epoch: number }>();
   const movedLine = $derived(moved?.epoch === problems.epoch ? moved.text : '');
 
+  /**
+   * The cadence and the planning period start on different days so that the first sprint only
+   * partly lies in the period, or the period starts without one (review finding 20). A cadence
+   * that started long before the period is fine and gets no hint.
+   */
+  const from = $derived($workspace.settings.horizon.from);
+  const offStart = $derived(
+    !none &&
+      team.cadence.start !== from &&
+      (team.cadence.start > from ||
+        diffDays(from, team.cadence.start) < team.cadence.lengthWeeks * 7),
+  );
+  const offText = $derived(
+    $t(team.cadence.start > from ? 'meet.cadence.offStart.after' : 'meet.cadence.offStart.before', {
+      start: formatDisplayDate($locale, team.cadence.start, 'short'),
+      from: formatDisplayDate($locale, from, 'short'),
+    }),
+  );
+
   function onStart(event: Event) {
     const value = (event.currentTarget as HTMLInputElement).value;
     const label = $t('team.cadence.start');
@@ -143,8 +198,23 @@
         aria-controls="{uid}-fields"
         aria-label={showFields ? undefined : $t('meet.cadence.editLabel')}
         onclick={toggle}>{$t(showFields ? 'meet.cadence.done' : 'meet.cadence.edit')}</button
-      >{/if}
+      >{#if showFields}<button type="button" class="secondary" data-cadence-cancel onclick={cancel}
+          >{$t('meet.cadence.cancel')}</button
+        >{/if}{/if}
   </div>
+  {#if offStart && !$presenting}
+    <p class="off-start" data-cadence-off-start>
+      {offText}
+      <button
+        type="button"
+        class="link"
+        onclick={() => setCadence('start', $t('team.cadence.start'), { start: from })}
+        >{$t('meet.cadence.offStart.align', {
+          from: formatDisplayDate($locale, from, 'short'),
+        })}</button
+      >
+    </p>
+  {/if}
   <div id="{uid}-fields" hidden={!showFields}>
     {#if showFields}
       <p class="hint">{$t('team.cadence.hint')}</p>
@@ -237,6 +307,19 @@
   .hint {
     margin: 1rem 0;
     color: var(--text-muted);
+  }
+  .off-start {
+    margin: 0.5rem 0 0;
+    color: var(--text-muted);
+  }
+  :global(#app) .off-start .link {
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-text);
+    font-weight: 600;
   }
   .remove {
     margin: 0.75rem 0 0;
