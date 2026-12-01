@@ -17,7 +17,7 @@ jobs:
     # `playwright install --with-deps` took 1 to 9 minutes to fetch, or hung when Ubuntu's mirrors were down. Keep the tag in step with
     # @playwright/test in package.json; the install step below covers a mismatch.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       # Firefox refuses to start as root with a HOME it does not own.
       options: --user 1001
     steps:
@@ -91,7 +91,7 @@ jobs:
           docker run --rm --network host --user 1001 -v "$PWD:/work" -w /work \
             -e CI=true -e HOME=/tmp \
             -e DEPLOY_URLS=http://localhost:8081/apps/caldence/,http://localhost:8082/apps/caldence/ \
-            mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d \
+            mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579 \
             npx playwright test -c playwright.deploy.config.ts
       - name: Server logs
         if: failure()
