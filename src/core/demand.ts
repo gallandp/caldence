@@ -117,6 +117,8 @@ export interface DemandRow {
   /** FTE of the people staffed on it. */
   committed: number;
   who: { personId: string; fte: number }[];
+  /** People with the demand's skill who are not in the product yet (the assign dialog lists them first). */
+  fits: string[];
 }
 
 export function demandRows(ws: Workspace, team: Team): DemandRow[] {
@@ -125,7 +127,17 @@ export function demandRows(ws: Workspace, team: Team): DemandRow[] {
       .filter((a) => a.teamId === team.id && a.demandId === demand.id)
       .map((a) => ({ personId: a.personId, fte: a.fte }));
     const committed = Math.round(who.reduce((s, x) => s + x.fte, 0) * 100) / 100;
-    return { demand, committed, who };
+    const skillId = demand.skillId;
+    const fits =
+      skillId === undefined
+        ? []
+        : ws.people
+            .filter(
+              (p) =>
+                p.skillIds?.includes(skillId) && !team.members.some((m) => m.personId === p.id),
+            )
+            .map((p) => p.id);
+    return { demand, committed, who, fits };
   });
 }
 

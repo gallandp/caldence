@@ -101,6 +101,17 @@ describe('demands (#318)', () => {
     expect(minCommitment(w, w.teams[0]!, 'sm')).toMatchObject({ meetingHours: 1, fte: 0.1 });
   });
 
+  it('counts people with the skill who are not in the product yet (#18)', () => {
+    const [w0, d] = ok(addDemand(product(), 't1', { skillId: 's1', fte: 1, roleId: 'r1' }));
+    const w = structuredClone(w0);
+    const outside = w.people.find((p) => !w.teams[0]!.members.some((m) => m.personId === p.id))!;
+    outside.skillIds = ['s1'];
+    const inside = w.people.find((p) => p.id === w.teams[0]!.members[0]!.personId)!;
+    inside.skillIds = ['s1'];
+    const row = demandRows(w, w.teams[0]!).find((r) => r.demand.id === d)!;
+    expect(row.fits).toEqual([outside.id]);
+  });
+
   it('refuses an unknown skill or a zero FTE', () => {
     expect(addDemand(product(), 't1', { skillId: 'nope', fte: 1, roleId: 'r1' }).ok).toBe(false);
     expect(addDemand(product(), 't1', { fte: 0, roleId: 'r1' }).ok).toBe(false);
@@ -114,6 +125,7 @@ describe('demands (#318)', () => {
         demand: { id: d, skillId: 's1', fte: 1, roleId: 'r1' },
         committed: 0.5,
         who: [{ personId: 'p2', fte: 0.5 }],
+        fits: [],
       },
     ]);
     const before = w;
