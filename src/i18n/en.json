@@ -1938,6 +1938,5 @@
   "meet.share.3": "Every 3rd time",
   "meet.share.4": "Every 4th time",
   "meet.share.other": "Share {value}",
-  "meet.share.never": "Never",
   "meet.effect.unfilled": "Nobody holds the role {roles} here yet. The preview counts one assumed person for each ({hours} h per week)."
 }

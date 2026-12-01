@@ -187,13 +187,7 @@
   const shareOptions = (current: number | null) =>
     current === null || SHARES.some((o) => o.value === current)
       ? SHARES
-      : [
-          ...SHARES,
-          {
-            value: current,
-            label: current === 0 ? 'meet.share.never' : 'meet.share.other',
-          },
-        ];
+      : [...SHARES, { value: current, label: 'meet.share.other' }];
 
   /** "9:30", "930", "9.30" or "9" become "09:30"; anything else stays for the checker. */
   function normalTime(raw: string): string {

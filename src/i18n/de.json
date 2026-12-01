@@ -1938,6 +1938,5 @@
   "meet.share.3": "Jedes 3. Mal",
   "meet.share.4": "Jedes 4. Mal",
   "meet.share.other": "Anteil {value}",
-  "meet.share.never": "Nie",
   "meet.effect.unfilled": "Die Rolle {roles} hat hier noch niemand. Die Vorschau rechnet dafür mit je einer gedachten Person ({hours} h pro Woche)."
 }
