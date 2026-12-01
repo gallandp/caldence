@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.53.0 – 2026-12-01
+
+### Changed
+
+- Security: patched minimatch in build tooling (GHSA-g3hv-75wg-m249). (#537)
+- deps: Bump terser from 5.51.2 to 5.51.4 (#538)
+- Every merged change is released and deployed automatically, checked first at caldence.de/next/ and rolled back automatically if the live check fails. (#540)
+
 ## 1.52.1 – 2026-12-01
 
 ### Changed
