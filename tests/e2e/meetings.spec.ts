@@ -643,7 +643,9 @@ test('participants are aligned rows: role, share and remove, with column heads o
 
   // On a phone the role gets its own row and the share its own label; nothing overflows.
   await page.setViewportSize({ width: 375, height: 800 });
-  await expect(form.getByText('How often', { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await expect(form.getByText('How often', { exact: true }).filter({ visible: true })).toHaveCount(
+    2,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const results = await new AxeBuilder({ page }).include('#panel-meetings').analyze();
   expect(results.violations).toEqual([]);
