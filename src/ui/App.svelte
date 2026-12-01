@@ -96,6 +96,11 @@
   $effect(() => {
     document.documentElement.lang = $locale;
   });
+  // The tab title speaks the UI language too (usability finding 28); index.html keeps an English
+  // one for crawlers and the moment before the app starts.
+  $effect(() => {
+    document.title = $t('app.title');
+  });
 </script>
 
 <svelte:window onpagehide={flushNow} onbeforeunload={flushNow} />

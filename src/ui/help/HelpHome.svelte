@@ -202,7 +202,7 @@
   }
   .meta {
     margin-top: auto;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--accent-text);
   }

@@ -37,10 +37,14 @@ test('an area groups teams in the switcher and is selected like a team', async (
     'Team Alpha',
     'Team Beta',
   ]);
+  // The list floats over the navigation instead of pushing it down.
+  const tabs = page.locator('.sidebar [role="tab"]').first();
+  const before = await tabs.boundingBox();
   await page.locator('.switcher .pick').click();
   await expect(
     page.locator('.switcher .list').getByRole('button', { name: /^Platform\W+area\W+1 team$/ }),
   ).toHaveAttribute('aria-current', 'true');
+  expect((await tabs.boundingBox())?.y).toBe(before?.y);
   await expect(page.getByText('No area', { exact: true })).toBeVisible();
   // Arrow keys move through the list, Escape closes it.
   await page.keyboard.press('ArrowDown');
@@ -89,9 +93,13 @@ test('the views follow the area: Load sums its teams, the area page offers them'
   await openExample(page);
   await addArea(page, 'Platform', ['Team Alpha', 'Team Beta']);
   await page.getByRole('tab', { name: 'Meeting load', exact: true }).click();
+  // The column header explains the area column in its info popover.
+  const here = page.getByRole('columnheader', { name: /of which in the area/ });
+  await here.getByRole('button', { name: 'Explanation' }).click();
   await expect(
-    page.getByText(/“of which in the area” shows only the meetings in Platform/),
+    page.getByText('Only the meetings in Platform, measured against the weekly hours there.'),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // With an area selected the Team entry is the area's page; Structure lists the teams (#277).
   await page.getByRole('tab', { name: 'Area', exact: true }).click();

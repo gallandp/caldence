@@ -622,7 +622,23 @@ test('the people list sorts by share or free hours and explains a person on clic
   // Highest share first by default.
   await expect(share).toHaveAttribute('aria-sort', 'descending');
   await expect(free).not.toHaveAttribute('aria-sort');
-  await free.getByRole('button').click();
+  // The sort buttons say only the column name; the arrow is hidden from screen readers.
+  await expect(
+    free.getByRole('button', { name: 'Room before limit (meetings)', exact: true }),
+  ).toBeVisible();
+  await expect(share.getByRole('button', { name: 'Share in meetings', exact: true })).toBeVisible();
+  // Each explained column has an info button that opens its explanation by click, not by hover.
+  const info = free.getByRole('button', { name: 'Explanation' });
+  await expect(info).toHaveAttribute('aria-expanded', 'false');
+  await info.click();
+  await expect(info).toHaveAttribute('aria-expanded', 'true');
+  const note = page.locator(`#${await info.getAttribute('aria-controls')}`);
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('not free working time');
+  await page.keyboard.press('Escape');
+  await expect(note).toBeHidden();
+  await expect(info).toHaveAttribute('aria-expanded', 'false');
+  await free.getByRole('button', { name: 'Room before limit (meetings)', exact: true }).click();
   await expect(free).toHaveAttribute('aria-sort', 'descending');
   await expect(share).not.toHaveAttribute('aria-sort');
   // The free column found by its header, so a column more or less cannot fool the check.

@@ -151,7 +151,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
@@ -179,6 +179,15 @@
   box-shadow: none;
   padding: 0.4rem 0.7rem;
 }
+/* Present and Print read as quiet actions like the file buttons: no frame makes one look more
+   important than the others (usability finding 24). */
+#app .content > .bar:not(.context, .presenting) .present-toggle {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 0.4rem 0.7rem;
+}
+#app .content > .bar:not(.context, .presenting) .present-toggle:hover,
 #app .content > .bar:not(.context) .buttons button:hover {
   background: var(--surface-2);
 }
@@ -287,7 +296,7 @@
     text-overflow: ellipsis;
   }
   #app .content > .bar:not(.context) .marker {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     padding: 0.05rem 0.5rem;
     white-space: nowrap;
   }
@@ -474,7 +483,7 @@
 }
 #app table:not([role='grid']) thead th {
   background: var(--surface-2);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);

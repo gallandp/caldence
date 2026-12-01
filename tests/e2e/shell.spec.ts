@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Workspace } from '../../src/core/model';
-import { openExample, useFileFallback } from './helpers';
+import { openExample, setLanguage, useFileFallback } from './helpers';
 
 test.use({ locale: 'en-US' });
 
@@ -12,6 +12,13 @@ test('page has the app title and a language', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', /^[a-z]{2}/);
   await expect(page.getByRole('heading', { level: 1, name: 'Caldence' })).toBeVisible();
   await expect(page.getByText(/^Version \d+\.\d+\.\d+$/)).toBeVisible();
+});
+
+test('the page title follows the UI language', async ({ page }) => {
+  await openExample(page);
+  await expect(page).toHaveTitle('Caldence – plan the recurring meetings of agile teams');
+  await setLanguage(page, 'de');
+  await expect(page).toHaveTitle('Caldence – wiederkehrende Termine agiler Teams planen');
 });
 
 test('Ctrl+S saves a value that is still being edited', async ({ page }) => {

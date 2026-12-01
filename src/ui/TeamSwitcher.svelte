@@ -789,12 +789,17 @@
     width: 0.85rem;
     height: 0.85rem;
   }
-  /* The list of teams and areas, in the flow like the menu. */
+  /* The list of teams and areas floats over the navigation below (usability finding 25): opening
+     it no longer pushes the views down. Escape, a click outside and choosing close it. */
   .list {
-    flex-basis: 100%;
-    margin: 0.15rem -0.2rem 0 -0.35rem;
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    right: 0;
     padding: 0.35rem;
     max-height: min(60vh, 28rem);
+    overscroll-behavior: contain;
     overflow-y: auto;
     border-radius: 0.75rem;
     background: var(--surface);
@@ -839,7 +844,7 @@
   .group {
     margin: 0;
     padding: 0.5rem 0.6rem 0.2rem;
-    font-size: 0.7rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -906,7 +911,7 @@
     padding: 0.05rem 0.4rem;
     border-radius: 999px;
     background: var(--surface-2);
-    font-size: 0.7rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.1rem;
     text-align: center;
@@ -923,7 +928,7 @@
     gap: 0.25rem;
   }
   .meta {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--side-text);
   }
   :global(#app) .switcher button.toggle {

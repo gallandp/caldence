@@ -47,6 +47,7 @@
     translate as t,
   } from '../../i18n';
   import CostCard from '../components/CostCard.svelte';
+  import ColumnInfo from '../components/ColumnInfo.svelte';
   import RateInvite from '../components/RateInvite.svelte';
   import WeekFocus from '../components/WeekFocus.svelte';
   import { ruleSummary, weekdayShort } from '../meetings/rules';
@@ -524,20 +525,35 @@
         <th scope="col">{$t('load.col.units')}</th>
         <th scope="col" class="num">{$t('load.col.hours')}</th>
         <th scope="col" aria-sort={sortBy === 'share' ? 'descending' : undefined}>
-          <button type="button" class="sort" onclick={() => (sortBy = 'share')}
-            >{$t('load.col.fte')}{#if sortBy !== 'share'}<span class="sr-only"
-                >, {$t('load.sort')}</span
-              >{/if}{#if sortBy === 'share'}<span aria-hidden="true"> ↓</span>{/if}</button
+          <span class="th"
+            ><button type="button" class="sort" onclick={() => (sortBy = 'share')}
+              >{$t('load.col.fte')}<span class="arrow" aria-hidden="true"
+                >{sortBy === 'share' ? '↓' : ''}</span
+              ></button
+            ><ColumnInfo text={$t('load.col.fte.info')} /></span
           >
         </th>
         {#if hereId}
-          <th scope="col" class="num">{$t(area ? 'load.col.hereArea' : 'load.col.here')}</th>
+          {@const hereLabel = $t(area ? 'load.col.hereArea' : 'load.col.here')}
+          <th scope="col" class="num">
+            <span class="th"
+              >{hereLabel}<ColumnInfo
+                text={area
+                  ? $t('load.col.hereArea.info', { name: area.name })
+                  : $t('load.col.here.info')}
+              /></span
+            >
+          </th>
         {/if}
         <th scope="col" class="num" aria-sort={sortBy === 'free' ? 'descending' : undefined}>
-          <button type="button" class="sort" onclick={() => (sortBy = 'free')}
-            >{$t('load.col.free')}{#if sortBy !== 'free'}<span class="sr-only"
-                >, {$t('load.sort')}</span
-              >{/if}{#if sortBy === 'free'}<span aria-hidden="true"> ↓</span>{/if}</button
+          <span class="th"
+            ><button type="button" class="sort" onclick={() => (sortBy = 'free')}
+              >{$t('load.col.free')}<span class="arrow" aria-hidden="true"
+                >{sortBy === 'free' ? '↓' : ''}</span
+              ></button
+            ><ColumnInfo
+              text={$t('load.col.free.info', { max: formatPercent($locale, maxFte) })}
+            /></span
           >
         </th>
         <th scope="col" class="num">{$t('load.col.peak')}</th>
@@ -933,16 +949,7 @@
           >{$t('load.table.person.all', { n: formatNumber($locale, sorted.length, 0) })}</button
         >
       {/if}
-      <p class="note below">
-        {#if !$filter.personId}
-          {area
-            ? $t('load.table.person.noteArea', { name: area.name })
-            : hereId
-              ? $t('load.table.person.note')
-              : ''}
-        {/if}
-        {$t('load.table.person.free', { max: formatPercent($locale, maxFte) })}
-      </p>
+      <p class="note below">{$t('load.table.person.hint')}</p>
     </section>
   {/if}
 
@@ -1001,7 +1008,7 @@
   .label {
     grid-row: 1;
     align-self: end;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 650;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1071,7 +1078,7 @@
     border-radius: 999px;
     background: var(--warn-soft);
     color: var(--warn);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
   /* The line belongs to the tiles above it: it sits closer to them than the stack's gap. */
@@ -1145,7 +1152,7 @@
     display: flex;
     justify-content: space-between;
     margin-top: 0.4rem;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
   /* ---------- tables ---------- */
@@ -1210,6 +1217,16 @@
     text-align: left;
     cursor: pointer;
   }
+  .th {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+  }
+  .arrow {
+    display: inline-block;
+    min-width: 0.8em;
+    margin-inline-start: 0.2em;
+  }
   :global(#app) .people button.sort {
     text-transform: inherit;
     letter-spacing: inherit;
@@ -1239,7 +1256,7 @@
     border-radius: 99px;
     background: var(--warn-soft);
     color: var(--warn);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 650;
     white-space: nowrap;
   }
@@ -1247,7 +1264,7 @@
     display: block;
     margin-top: 0.15rem;
     color: var(--warn);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     font-weight: 600;
   }
   .overbooked .short {
@@ -1294,7 +1311,7 @@
     border: 1px solid currentColor;
     border-radius: 99px;
     color: var(--warn);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 650;
     white-space: nowrap;
   }
@@ -1308,7 +1325,7 @@
     border: 1px solid var(--border-strong);
     border-radius: 99px;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     white-space: nowrap;
   }
   .context-anon {
@@ -1421,7 +1438,7 @@
     background: var(--surface-2);
     box-shadow: inset 0 0 0 1px var(--border);
     color: var(--text);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;
   }

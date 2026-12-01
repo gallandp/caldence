@@ -1158,7 +1158,7 @@
     flex: none;
     padding: 0.05rem 0.45rem;
     border-radius: 99px;
-    font-size: 0.7rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1443,7 +1443,7 @@
   }
   .license {
     white-space: nowrap;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: rgb(195 199 222 / 0.75);
   }
   .legal a {
@@ -1496,7 +1496,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0.25rem 0 0.125rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 0.875rem;
     color: var(--text-muted);

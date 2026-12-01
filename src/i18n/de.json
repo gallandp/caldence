@@ -1,5 +1,6 @@
 {
   "app.name": "Caldence",
+  "app.title": "Caldence – wiederkehrende Termine agiler Teams planen",
   "app.version": "Version {version}",
   "error.required": "Pflichtfeld fehlt: {path}",
   "error.type": "Falscher Datentyp bei {path}",
@@ -763,8 +764,6 @@
   "load.table.base": "Grundlast pro Woche",
   "load.table.person": "Personen",
   "load.table.person.all": "Alle {n} Personen zeigen",
-  "load.table.person.note": "Anteil, Grenze und Platz zählen alle Termine der Person, gemessen an all ihren Wochenstunden (höchstens den Standard-Wochenstunden aus den Einstellungen), in jeder Auswahl gleich. „davon {levelInTeam}“ zeigt nur die Termine hier, gemessen an den Wochenstunden hier.",
-  "load.table.person.noteArea": "Anteil, Grenze und Platz zählen alle Termine der Person, gemessen an all ihren Wochenstunden (höchstens den Standard-Wochenstunden aus den Einstellungen), in jeder Auswahl gleich. „davon {levelInArea}“ zeigt nur die Termine in {name}, gemessen an den Wochenstunden dort.",
   "load.summary": "Überblick",
   "load.meetingOnly": "Nur Zeit in Terminen. Andere Arbeit zählt hier nicht.",
   "load.kpi.total": "Gesamt",
@@ -796,7 +795,6 @@
   "load.col.free": "Platz bis Grenze (Termine)",
   "load.over": "über Grenze",
   "load.noHours": "ohne Stunden",
-  "load.sort": "sortieren",
   "load.onlyArea": "nur {levelInArea}",
   "load.hoursOf": "{hours} von {of} h",
   "load.here": "{hours} von {of} h · {percent}",
@@ -811,7 +809,6 @@
   "load.detail.oneOffHours": "{hours} h",
   "load.detail.oneOffAvg": "(Ø {hours} h/Woche)",
   "load.openWeek": "{week} für {person} im Kalender zeigen",
-  "load.table.person.free": "Platz bis Grenze (Termine): Stunden pro Woche, die noch in Termine passen, bis {max} der Wochenstunden erreicht sind. Das ist keine freie Arbeitszeit, denn andere Arbeit zählt hier nicht. Ein Klick auf einen Namen zeigt, woher die Zeit kommt.",
   "load.week.title": "{week} · {team}",
   "load.week.close": "Woche schließen",
   "load.week.hours": "Stunden in Terminen",
@@ -1924,5 +1921,10 @@
   "help.worlds.matrix.title": "Die Matrix",
   "help.worlds.matrix": "{matrix} stellt die Linienteams den {levelTeamsDat} gegenüber: Jede Zelle zeigt die Zusagen zwischen ihnen. Sie steht in beiden Welten, sobald die Datei eine Linie hat. Namen mit farbigem Punkt führen in die andere Welt, zum Beispiel das Linienteam neben einem Mitglied; der Link oben auf der Seite führt dann zurück.",
   "help.worlds.none": "Eine Datei ohne Linie hat nur die Welt Produkte, und nichts davon erscheint.",
-  "settings.lineLevels.conflict": "Diese Ebenen passen nicht zu den Einheiten der Linie: eine Einheit stünde über der Einheit darüber oder zu tief."
+  "load.col.info": "Erklärung",
+  "load.col.fte.info": "Alle Termine der Person, gemessen an all ihren Wochenstunden (höchstens den Standard-Wochenstunden aus den Einstellungen). In jeder Auswahl gleich. Sortiert die Tabelle.",
+  "load.col.here.info": "Nur die Termine hier, gemessen an den Wochenstunden hier.",
+  "load.col.hereArea.info": "Nur die Termine in {name}, gemessen an den Wochenstunden dort.",
+  "load.col.free.info": "Stunden pro Woche, die noch in Termine passen, bis {max} der Wochenstunden erreicht sind. Das ist keine freie Arbeitszeit, denn andere Arbeit zählt hier nicht. Sortiert die Tabelle.",
+  "load.table.person.hint": "Ein Klick auf einen Namen zeigt, woher die Zeit kommt. Die ⓘ-Knöpfe in den Spaltenköpfen erklären jede Zahl."
 }
