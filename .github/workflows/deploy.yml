@@ -46,6 +46,8 @@ jobs:
       contents: read
       attestations: read
     uses: ./.github/workflows/deploy-upload.yml
+    # Without this the called job sees no secrets, not even those of its environment.
+    secrets: inherit
     with:
       version: ${{ inputs.version }}
       channel: next
@@ -58,6 +60,8 @@ jobs:
       contents: read
       attestations: read
     uses: ./.github/workflows/deploy-upload.yml
+    # Without this the called job sees no secrets, not even those of its environment.
+    secrets: inherit
     with:
       version: ${{ inputs.version }}
       channel: ${{ inputs.channel || 'stable' }}
@@ -100,6 +104,8 @@ jobs:
       contents: read
       attestations: read
     uses: ./.github/workflows/deploy-upload.yml
+    # Without this the called job sees no secrets, not even those of its environment.
+    secrets: inherit
     with:
       version: ${{ needs.previous.outputs.version }}
       channel: stable
