@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.52.1 – 2026-12-01
+
+### Changed
+
+- deps: bump the npm group with 7 updates (#533)
+- deps: bump cross-spawn from 7.0.6 to 7.1.2 (#534)
+
 ## 1.52.0 – 2026-11-24
 
 ### Added
