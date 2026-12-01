@@ -54,7 +54,7 @@
     0 8px 24px -8px light-dark(rgb(15 20 38 / 0.1), rgb(0 0 0 / 0.5));
   --shadow-lg: 0 24px 64px -16px rgb(15 20 38 / 0.35);
   /* Glass (#531): translucent surfaces over a soft colour backdrop. Opaque enough that every text
-     token keeps at least 4.5:1 over the most saturated backdrop colour (see tests/unit/glass). */
+     token keeps at least 4.5:1 over the most saturated backdrop colour (checked by hand for #531; placeholders sit in solid fields). */
   --backdrop-1: light-dark(#d9d3ff, #2a2070);
   --backdrop-2: light-dark(#c8f1ff, #0a4258);
   --backdrop-3: light-dark(#ffe0f1, #4a1840);
