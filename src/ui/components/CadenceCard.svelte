@@ -25,8 +25,12 @@
   // Another team starts with its cadence as one line.
   onMount(() => activeTeamId.subscribe(() => (open = false)));
   const showFields = $derived(open || Object.keys(problems.errors).length > 0);
+  // Fields that open for any reason get a state to cancel back to.
+  $effect(() => {
+    if (showFields && before === null) snapshot();
+  });
 
-  /** The unit's cadence, cycles and meetings when the fields opened; Cancel brings them back. */
+  /** The unit's cadence and meeting rules when the fields opened; Cancel brings them back. */
   let before = $state.raw<(Pick<Team, 'cadence' | 'events'> & { areaCadence?: Cadence }) | null>(
     null,
   );
@@ -55,14 +59,21 @@
     const saved = before;
     const id = team.id;
     if (saved) {
+      // Only the day moves a length change made are taken back; meetings edited meanwhile stay.
+      const rules = new Map(saved.events.map((e) => [e.id, e.rule]));
+      const back = <T extends { events: Team['events'] }>(x: T): T => ({
+        ...x,
+        events: x.events.map((e) => ({ ...e, rule: rules.get(e.id) ?? e.rule })),
+      });
       commit('cadence-cancel', $t('team.cadence'), (ws) => ({
         ...ws,
-        teams: ws.teams.map((x) =>
-          x.id === id ? { ...x, cadence: saved.cadence, events: saved.events } : x,
-        ),
-        areas: ws.areas.map((x) =>
-          x.id === id ? { ...x, cadence: saved.areaCadence, events: saved.events } : x,
-        ),
+        teams: ws.teams.map((x) => (x.id === id ? { ...back(x), cadence: saved.cadence } : x)),
+        areas: ws.areas.map((x) => {
+          if (x.id !== id) return x;
+          const rest = back(x);
+          delete rest.cadence;
+          return saved.areaCadence ? { ...rest, cadence: saved.areaCadence } : rest;
+        }),
       }));
     }
     moved = undefined;
