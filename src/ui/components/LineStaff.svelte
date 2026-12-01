@@ -159,7 +159,7 @@
       <thead>
         <tr>
           <th scope="col">{$t('line.col.person')}</th>
-          {#if lineColumn}<th scope="col">{$levels.lineTeam}</th>{/if}
+          {#if lineColumn}<th scope="col">{$t('line.col.unit')}</th>{/if}
           <th scope="col">{$t('line.col.skills')}</th>
           <th scope="col" class="num">{$t('line.col.contract')}</th>
           <th scope="col">{$t('line.col.committed', { teams: $levels.teams })}</th>
