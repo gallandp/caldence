@@ -6,7 +6,8 @@ name: Deploy
 # (re-deploy, manual rollback).
 #
 # stable: upload to next/ and smoke-test it there, then upload to the root and smoke-test again.
-#         If the root fails, the previous release goes back up and an issue says so.
+#         If the root fails, the previous good release goes back up in the same run, and every
+#         failure opens an issue "Deploy of X.Y.Z (channel) failed".
 # v2:     upload to v2/ and smoke-test it.
 #
 # Every upload runs in deploy-upload.yml behind the environment "production" (main only).
@@ -25,7 +26,7 @@ on:
         type: choice
         options: [stable, v2]
       rollback:
-        description: Upload straight to the root, skip next/ and never roll back (used for rollbacks)
+        description: Manual rollback: upload straight to the root, skip next/ and never roll back
         required: false
         default: false
         type: boolean
@@ -61,43 +62,73 @@ jobs:
       version: ${{ inputs.version }}
       channel: ${{ inputs.channel || 'stable' }}
 
-  # The root failed its upload or smoke test: put the previous stable release back up and say so.
-  # Never runs npm or checks out code; only calls the GitHub API.
-  rollback:
-    needs: [next, live]
-    if: always() && (needs.next.result == 'failure' || needs.live.result == 'failure')
+  # The root failed (or was cancelled during) its upload or smoke test: pick the previous stable
+  # release that never failed a deployment. A job in this run, not a new dispatch, so no queued
+  # deploy can cancel it or be cancelled by it.
+  previous:
+    needs: live
+    if: always() && inputs.channel != 'v2' && !inputs.rollback && (needs.live.result == 'failure' || needs.live.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: write
-      issues: write
+      contents: read
+      issues: read
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
     steps:
-      - name: Roll back and open an issue
+      - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
+        run: |
+          # Versions with a "Deploy of X.Y.Z (stable) failed" issue are skipped.
+          gh api "repos/$REPO/issues?state=all&per_page=100" \
+            --jq '.[].title | capture("^Deploy of (?<v>[0-9.]+) \\(stable\\) failed$").v' > failed.txt || true
+          previous=$(gh api "repos/$REPO/releases?per_page=100" \
+              --jq '.[] | select(.prerelease | not) | .tag_name | ltrimstr("v")' \
+            | grep -v -x -F -f failed.txt -e "$VERSION" \
+            | { cat; echo "$VERSION"; } | sort -uV | grep -x -B1 -F "$VERSION" | head -n1)
+          [ "$previous" != "$VERSION" ] || previous=""
+          echo "version=$previous" >> "$GITHUB_OUTPUT"
+          echo "Rollback target: ${previous:-none}"
+
+  restore:
+    needs: previous
+    if: always() && needs.previous.outputs.version != ''
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/deploy-upload.yml
+    with:
+      version: ${{ needs.previous.outputs.version }}
+      channel: stable
+
+  # Every failed or cancelled deployment opens an issue. Only calls the GitHub API.
+  report:
+    needs: [next, live, previous, restore]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
           CHANNEL: ${{ inputs.channel || 'stable' }}
-          ROLLBACK: ${{ inputs.rollback }}
           LIVE: ${{ needs.live.result }}
+          PREVIOUS: ${{ needs.previous.outputs.version }}
+          RESTORE: ${{ needs.restore.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          action="Nothing was rolled back."
-          if [ "$CHANNEL" = stable ] && [ "$ROLLBACK" != true ] && [ "$LIVE" = failure ]; then
-            # The highest published stable version below the failed one.
-            previous=$(gh api "repos/$REPO/releases?per_page=100" \
-              --jq '.[] | select(.prerelease | not) | .tag_name | ltrimstr("v")' \
-              | { cat; echo "$VERSION"; } | sort -uV | grep -x -B1 -F "$VERSION" | head -n1)
-            if [ -n "$previous" ] && [ "$previous" != "$VERSION" ]; then
-              gh workflow run deploy.yml --repo "$REPO" --ref main \
-                -f version="$previous" -f channel=stable -f rollback=true
-              action="Rolling back to $previous (started a new Deploy run)."
-            else
-              action="No earlier release found to roll back to."
-            fi
-          elif [ "$LIVE" != failure ]; then
+          if [ -n "$PREVIOUS" ]; then
+            action="Rolled back to $PREVIOUS: $RESTORE."
+          elif [ "$LIVE" = skipped ]; then
             action="The failure was in next/; the root was not touched."
+          else
+            action="Nothing was rolled back."
           fi
           gh issue create --repo "$REPO" --title "Deploy of $VERSION ($CHANNEL) failed" --body "$(printf '%s\n\n%s\n\nRun: %s\n' \
             "The automatic deployment of Caldence $VERSION ($CHANNEL) failed." "$action" "$RUN")"
-          echo "$action"

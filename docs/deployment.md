@@ -122,13 +122,13 @@ For `stable` it runs in steps (`deploy-upload.yml` does each upload and smoke te
 
 1. Upload into the subfolder `next/` and run the smoke test against `https://caldence.de/next/`. Its page metadata names the root, so search engines do not list it. If this fails, the root is not touched.
 2. Upload into the web folder itself and run the smoke test against `https://caldence.de/`.
-3. If step 2 fails, the job `rollback` starts a new Deploy run with the previous stable release (`rollback=true`), and every failure opens an issue "Deploy of X.Y.Z failed".
+3. If step 2 fails or is cancelled, the same run uploads the previous stable release that has no "Deploy of X.Y.Z (stable) failed" issue. Every failure opens such an issue.
 
 The one manual gate left is the major release: its release PR is not merged automatically, so it ships when the maintainer merges it.
 
 How the credentials stay private:
 
-- The private key is a secret of the GitHub environment `production`. Only the branch `main` may use it; `main` only changes through PRs with green required checks (ruleset). Pull requests and forks never get it.
+- The private key is a secret of the GitHub environment `production`. Only the branch `main` may use it; `main` only changes through PRs with green required checks (ruleset). Pull requests and forks never get it. Note: anyone with write access can start Deploy by hand with any published version, which then goes live without approval.
 - The deploy job runs no npm and no third-party action. It downloads the published ZIP, checks its checksum and that its build attestation comes from `release.yml` on `main`, and uploads it with OpenSSH `sftp`.
 - The server's host key is pinned, so the connection fails if another server answers.
 

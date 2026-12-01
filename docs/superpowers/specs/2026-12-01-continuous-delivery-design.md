@@ -17,8 +17,8 @@ Fully automatic deployments; only major releases keep a manual step.
 ## Design
 
 - `release.yml`: after updating the release PR and approving its CI, it starts `release-merge.yml` unless the level is `release:major`.
-- `release-merge.yml`: no schedule; started by `release.yml` (or by hand). Merges as soon as `check` and `deploy-smoke` are green, as before.
-- `deploy.yml`: orchestrates `deploy-upload.yml` (the former deploy + smoke jobs, now reusable): `next` channel, then `stable`. On a failure at the root it dispatches itself with the previous stable version and `rollback=true` (no `next/`, no further rollback). Every failure opens an issue.
+- `release-merge.yml`: started by `release.yml` (or by hand); an hourly run picks up a release PR an earlier run gave up on, never a major one. Merges as soon as `check` and `deploy-smoke` are green, as before.
+- `deploy.yml`: orchestrates `deploy-upload.yml` (the former deploy + smoke jobs, now reusable): `next` channel, then `stable`. On a failed or cancelled root deploy, the same run uploads the previous stable release that has no failed-deploy issue. Every failure opens an issue.
 - The environment `production` drops its required reviewer; it stays limited to `main`. The key is still only reachable from workflow code on protected `main`, the uploaded ZIP must carry a build attestation from `release.yml` on `main`, and the deploy job runs no npm.
 - `v2` deploys the same way, straight to `v2/` (no staging, no rollback; it is a preview).
 

@@ -50,7 +50,8 @@ jobs:
               { echo "workflow=release.yml"; echo "ref=refs/heads/main"
                 echo "folder="; echo "url=https://caldence.de/"; echo "meta=https://caldence.de/"; } >> "$GITHUB_OUTPUT" ;;
             next)
-              # The page metadata names the root, so search engines never list next/.
+              # Metadata built for the root, so search engines never list next/; its 404 page and
+              # sitemap therefore point at the root too.
               pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
               { echo "workflow=release.yml"; echo "ref=refs/heads/main"
                 echo "folder=next"; echo "url=https://caldence.de/next/"; echo "meta=https://caldence.de/"; } >> "$GITHUB_OUTPUT" ;;

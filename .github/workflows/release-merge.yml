@@ -5,11 +5,16 @@ name: Release merge
 # then publishes the release and starts deploy.yml.
 #
 # release.yml starts this after every update of the release PR, except for a major release,
-# which the maintainer merges by hand (or releases by running this workflow by hand).
+# which the maintainer merges by hand (or by running this workflow by hand). A run every hour
+# picks up a release PR an earlier run gave up on; it never merges a major release.
 # It merges only if release/next is exactly main plus the version commit of github-actions[bot].
 # It never checks out or runs code; it only calls the GitHub API.
 
 on:
+  # Safety net when a run gave up (CI slower than 40 minutes, or re-run by hand). Ends in seconds
+  # when there is no release PR.
+  schedule:
+    - cron: '37 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -34,6 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
         # Waits up to 40 minutes, for example when a PR merged shortly before rebuilt the
         # release PR and its CI is still running.
         run: |
@@ -45,6 +51,11 @@ jobs:
               exit 0
             fi
             read -r number sha <<< "$pr"
+            if [ "$EVENT" != workflow_dispatch ] &&
+              gh api "repos/$REPO/pulls/$number" --jq .body | grep -qF '(release:major)'; then
+              echo "Release PR #$number is a major release: it waits for the maintainer."
+              exit 0
+            fi
             read -r ahead behind author < <(gh api "repos/$REPO/compare/main...$sha" \
               --jq '"\(.ahead_by) \(.behind_by) \(.commits[-1].author.login // "none")"')
             if [ "$behind" = 0 ]; then
