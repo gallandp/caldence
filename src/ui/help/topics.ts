@@ -150,7 +150,7 @@ export const TOPICS: Topic[] = [
       {
         text: 'help.g.meetings.4',
         control: null,
-        labels: { effect: 'whatif.effect', save: 'meet.save' },
+        labels: { effect: 'whatif.effect', save: 'meet.create' },
       },
     ],
   },

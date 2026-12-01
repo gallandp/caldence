@@ -141,12 +141,12 @@ test('an on-site meeting adds its travel time to cost and load (#309)', async ({
   await expect(form.getByLabel('Travel (minutes)')).toHaveValue('30');
   // A day and more is refused at the field, which takes the focus.
   await form.getByLabel('Travel (minutes)').fill('2000');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form.getByLabel('Travel (minutes)')).toHaveAttribute('aria-invalid', 'true');
   await expect(form.getByLabel('Travel (minutes)')).toBeFocused();
   await form.getByLabel('Travel (minutes)').fill('15');
   expect(await new AxeBuilder({ page }).include('form').analyze()).toHaveProperty('violations', []);
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form).toBeHidden();
 
   // 15 + 15 minutes for two people: twice the cost.
@@ -157,7 +157,7 @@ test('an on-site meeting adds its travel time to cost and load (#309)', async ({
   // Back to remote: the travel time is gone again.
   await sync.getByRole('button', { name: 'Edit Weekly Sync' }).click();
   await place.getByRole('button', { name: 'Remote' }).click();
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(sync.locator('[data-place]')).toHaveCount(0);
   await expect(sync.locator('[data-cost]')).toContainText('Ø €50 / week');
 });

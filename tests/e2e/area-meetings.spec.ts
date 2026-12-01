@@ -51,7 +51,7 @@ test('an area plans its own meetings and invites a role from every team', async 
   await form.getByLabel('Who: Scrum Master').selectOption({ label: 'Area' });
   await expect(form.getByText('Nobody has this role yet')).toBeVisible();
   await form.getByLabel('Who: Scrum Master').selectOption({ label: 'Every team' });
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
 
   const row = panel.getByRole('row', { name: /Scrum of Scrums/ });
   await expect(row.getByText('Scrum Master · every team (1)')).toBeVisible();
@@ -69,7 +69,7 @@ test('the area gets a cadence of its own and can drop it again', async ({ page }
 test('the area is a calendar of its own, also in the ZIP of the area', async ({ page }) => {
   await openAreaMeetings(page);
   const form = await addScrumOfScrums(page);
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await page.getByRole('tab', { name: 'Import / Export', exact: true }).click();
   const panel = page.getByRole('tabpanel', { name: 'Import / Export' });
   // The selected area is preselected; its file holds its own meetings only.
