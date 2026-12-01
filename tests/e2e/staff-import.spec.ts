@@ -113,3 +113,26 @@ test('the staff import asks who is meant when company + name are not unique', as
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Import staff…' })).toBeFocused();
 });
+
+test('the line staff page offers the staff import too', async ({ page }) => {
+  await page.goto('/');
+  await openWorkspaceFile(page, linedWorkspace());
+  await page
+    .getByRole('radiogroup', { name: 'World' })
+    .getByRole('radio', { name: 'Line' })
+    .click();
+  await page.getByRole('tab', { name: 'Staff', exact: true }).click();
+  const staff = page.getByRole('tabpanel', { name: 'Staff' });
+  const button = staff.getByRole('button', { name: 'Import staff…' });
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Import staff' });
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'staff.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(CSV),
+  });
+  await dialog.getByRole('button', { name: 'Take over 2 people' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(staff.getByRole('status').first()).toContainText('2 people taken over.');
+});

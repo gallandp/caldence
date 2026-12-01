@@ -22,8 +22,8 @@ test('the setup wizard asks for the hours of a person already in another team', 
 }) => {
   await openExample(page);
   await openTeamView(page);
-  await teamAction(page, 'Plan another team');
-  const dialog = page.getByRole('dialog', { name: 'Plan another team' });
+  await teamAction(page, 'Add team');
+  const dialog = page.getByRole('dialog', { name: 'Add team' });
   await dialog.getByRole('radio', { name: 'Kanban', exact: true }).check();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel('Team name').fill('Team Epsilon');
@@ -45,8 +45,8 @@ test('I take part myself: the wizard asks for my hours too, and says when none a
 }) => {
   await openExample(page);
   await openTeamView(page);
-  await teamAction(page, 'Plan another team');
-  const dialog = page.getByRole('dialog', { name: 'Plan another team' });
+  await teamAction(page, 'Add team');
+  const dialog = page.getByRole('dialog', { name: 'Add team' });
   await dialog.getByRole('radio', { name: 'Kanban', exact: true }).check();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel('Team name').fill('Team Epsilon');

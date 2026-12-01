@@ -1005,6 +1005,8 @@
                   selection={$activeTeamId ?? ORG_UNIT}
                   world={inLine ? 'line' : 'product'}
                   onOpen={openUnit}
+                  onAssign={() =>
+                    inLine ? select('staffing', true) : openUnit(LINE_ROOT, 'staffing')}
                 />
               {/if}
             {:else if (id === 'team' || id === 'people' || id === 'staffing') && activeLine}
@@ -1014,6 +1016,7 @@
                     unit={activeLine}
                     page={id === 'team' ? 'overview' : id}
                     onOpen={openUnit}
+                    onOpenPrivacy={openPrivacyHelp}
                   />
                 {/key}
               {/if}

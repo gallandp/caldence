@@ -524,8 +524,8 @@
           >{$t('line.unit.add')}</button
         >
       {:else}
-        <button type="button" onclick={() => run(() => onPlan?.())}>{$t('setup.another')}</button>
-        <button type="button" id="{uid}-add" onclick={() => run(() => openDialog('add'))}
+        <!-- One entry (#6): the wizard also covers the bare add ("No template"). -->
+        <button type="button" id="{uid}-add" onclick={() => run(() => onPlan?.())}
           >{$t('team.add')}</button
         >
         <button type="button" onclick={() => run(() => areaDialog?.show())}>{$t('area.add')}</button

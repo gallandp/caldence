@@ -25,6 +25,11 @@ test('product demand: request skills and roles, see the Mindestzusage (#318)', a
   await expect(rows.locator('[data-demand="d1"] [data-who="person-jordan"]')).toContainText(
     'Jordan 0.5 FTE',
   );
+  // A skill demand names the role the person joins with, and who would fit (#5, #18).
+  await expect(rows.locator('[data-demand="d1"] [data-demand-role]')).toHaveText('Role: Developer');
+  await expect(rows.locator('[data-demand="d1"] [data-demand-fits]')).toHaveText(
+    'fits: nobody yet',
+  );
   await expect(rows.locator('[data-demand="d2"]')).toContainText('Scrum Master');
   await expect(rows.locator('[data-demand="d2"]')).toContainText('nobody yet');
 
@@ -67,7 +72,7 @@ test('product demand: request skills and roles, see the Mindestzusage (#318)', a
   await card.locator('form.edit').getByLabel('Role').selectOption({ label: 'Scrum Master' });
   await card.locator('form.edit').getByRole('button', { name: 'Save' }).click();
   await expect(card.getByRole('button', { name: 'Edit demand Ledgerline Booking' })).toBeFocused();
-  await expect(rows.locator('[data-demand="d1"]')).toContainText('as Scrum Master');
+  await expect(rows.locator('[data-demand="d1"]')).toContainText('Role: Scrum Master');
   await expect(page.getByRole('list', { name: 'Members of Team Delta' })).toContainText(
     'Scrum Master',
   );

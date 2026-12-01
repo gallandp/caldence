@@ -141,6 +141,8 @@ export function createWorkspaceStore(initial: Workspace) {
     apply,
     undo,
     canUndo: derived(history, (h) => h.length > 0) as Readable<boolean>,
+    /** The state the next undo returns to, or null when there is nothing to undo. */
+    previous: derived(history, (h) => h[h.length - 1] ?? null) as Readable<Workspace | null>,
     dirty: { subscribe: dirty.subscribe } as Readable<boolean>,
     fileName: { subscribe: fileName.subscribe } as Readable<string | null>,
     /** Increments whenever the whole workspace is replaced (New, Open, example, restore). */

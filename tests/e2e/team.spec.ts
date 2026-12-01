@@ -1,13 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   deleteAllUnits,
   openExample,
   openFixture,
+  openWorkspaceFile,
   openTeamView,
   openPeoplePool,
   useFileFallback,
   teamAction,
+  addTeamFromMenu,
   pickUnit,
   currentUnit,
   unitNames,
@@ -22,11 +25,7 @@ test.beforeEach(async ({ page }) => {
 const panel = (page: Page) => page.getByRole('tabpanel', { name: 'Team' });
 
 async function addTeam(page: Page, name: string) {
-  await teamAction(page, 'Add team');
-  const dialog = page.getByRole('dialog', { name: 'Add team' });
-  await dialog.getByLabel('Team name').fill(name);
-  await dialog.getByRole('button', { name: 'Apply' }).click();
-  await expect(dialog).toBeHidden();
+  await addTeamFromMenu(page, name);
 }
 
 test('a new team is selected and shows an empty members list with a hint', async ({ page }) => {
@@ -137,12 +136,12 @@ test('assumptions are added, changed, renamed to a free name only, and removed',
   await expect(panel(page).getByLabel('Name of assumption defects')).toHaveCount(0);
 });
 
-test('Plan another team runs the wizard and keeps known people', async ({ page }) => {
+test('Add team runs the wizard and keeps known people', async ({ page }) => {
   await openExample(page);
   await openTeamView(page);
   const before = await page.getByLabel('Person', { exact: true }).first().locator('option').count();
-  await teamAction(page, 'Plan another team');
-  const dialog = page.getByRole('dialog', { name: 'Plan another team' });
+  await teamAction(page, 'Add team');
+  const dialog = page.getByRole('dialog', { name: 'Add team' });
   await dialog.getByRole('radio', { name: 'Kanban', exact: true }).check();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel('Team name').fill('Team Gamma');
@@ -204,15 +203,15 @@ test('adding and renaming a team works by keyboard alone', async ({ page }) => {
   // The actions open with Enter, the first one takes focus, Escape closes them again.
   await page.keyboard.press('Enter');
   await expect(actions).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: 'Plan another team' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Add team' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(actions).toHaveAttribute('aria-expanded', 'false');
   await expect(actions).toBeFocused();
 
   // Wait until the opened menu has focused its first item, or that focus move can come
-  // after ours and Enter or Space would then press "Plan another team".
+  // after ours and Enter or Space would then press "Add team".
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Plan another team' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Add team' })).toBeFocused();
   await page.getByRole('button', { name: 'Rename team' }).focus();
   await page.keyboard.press('Space');
   await expect(page.getByLabel('Team name')).toHaveValue('Keys');
@@ -223,7 +222,7 @@ test('adding and renaming a team works by keyboard alone', async ({ page }) => {
 
   // Empty names are refused and Escape cancels.
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Plan another team' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Add team' })).toBeFocused();
   await page.getByRole('button', { name: 'Rename team' }).focus();
   await page.keyboard.press('Enter');
   await page.getByLabel('Team name').fill('');
@@ -265,7 +264,10 @@ for (const locale of ['de', 'en'] as const) {
     expect((await axe()).violations).toEqual([]);
 
     // Name dialog, with an error shown.
-    await page.locator('.switcher .menu button').nth(4).click();
+    await page
+      .locator('.switcher .menu')
+      .getByRole('button', { name: /^(Rename|Team umbenennen)/ })
+      .click();
     await page.getByRole('dialog').getByRole('textbox').fill('');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog').getByRole('textbox')).toHaveAttribute(
@@ -277,7 +279,7 @@ for (const locale of ['de', 'en'] as const) {
 
     // Confirm dialog.
     await page.locator('.switcher .toggle').click();
-    await page.locator('.switcher .menu button').nth(6).click();
+    await page.locator('.switcher .menu button.danger').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect((await axe()).violations).toEqual([]);
     await page.keyboard.press('Escape');
@@ -404,4 +406,33 @@ test('the folded people and roles open by themselves while there are no roles', 
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('First create a role under Roles below.')).toBeVisible();
   await expect(page.getByLabel('New role name')).toBeVisible();
+});
+
+test('roles explain the owner choice and suggest a Scrum Master for a sprint team', async ({
+  page,
+}) => {
+  const ws = JSON.parse(readFileSync('src/data/examples/example.caldence.json', 'utf8'));
+  ws.settings.locale = 'en';
+  ws.roles.find((r: { id: string }) => r.id === 'role-sm').name = 'Facilitator';
+  await page.goto('/');
+  await openWorkspaceFile(page, ws);
+  await pickUnit(page, 'Team Alpha');
+  await openTeamView(page);
+  await openPeoplePool(page);
+  const team = panel(page);
+  await expect(
+    team.getByRole('combobox', { name: 'Owner tandem of Developer' }),
+  ).toHaveAccessibleDescription(/business half \(e\.g\. Product Owner\)/);
+  const suggest = team.locator('[data-suggest-scrum-master]');
+  await expect(suggest).toContainText('Your cadence is Sprint, but there is no Scrum Master role.');
+  const roleNames = () =>
+    team
+      .getByRole('region', { name: 'Roles', exact: true })
+      .locator('li input')
+      .evaluateAll((es) => es.map((e) => (e as HTMLInputElement).value));
+  // Nothing is created until the click.
+  expect(await roleNames()).not.toContain('Scrum Master');
+  await suggest.getByRole('button', { name: 'Add Scrum Master' }).click();
+  await expect(suggest).toHaveCount(0);
+  expect(await roleNames()).toContain('Scrum Master');
 });
