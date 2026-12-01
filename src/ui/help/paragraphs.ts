@@ -116,7 +116,7 @@ export const PARAGRAPHS: Record<string, Record<string, Label>> = {
     group: 'meet.group',
     scale: 'meet.scaling.enable',
     effect: 'whatif.effect',
-    save: 'meet.save',
+    save: 'meet.create',
     cancel: 'meet.cancel',
     categories: 'meet.categories',
   },

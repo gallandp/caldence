@@ -54,9 +54,9 @@ async function addMemberAndMeeting(page: Page, team: string, firstTeam: boolean)
   const form = meetings.getByRole('region', { name: 'New meeting' });
   await form.getByLabel('Name', { exact: true }).fill(`Sync ${team}`);
   await form.getByLabel('Weekday').selectOption({ label: 'Wednesday' });
-  await form.getByLabel('Time (HH:MM)').fill('10:00');
+  await form.getByLabel('Time', { exact: true }).fill('10:00');
   await form.getByLabel('Duration (minutes)').fill('60');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(meetings.getByRole('table', { name: `Meetings of ${team}` })).toContainText(
     `Sync ${team}`,
   );

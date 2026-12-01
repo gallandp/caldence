@@ -7,9 +7,10 @@
     type Category,
     type Role,
     type Team,
+    unfilled,
   } from '../../core/model';
   import { areaHours } from '../../core/load';
-  import { translate as t } from '../../i18n';
+  import { formatNumber, locale, translate as t } from '../../i18n';
   import { upsertEvent } from '../../core/edit';
   import { validate } from '../../core/validate';
   import { effectScope, whatIfEffect } from '../../core/whatIf';
@@ -154,6 +155,51 @@
       .map((p) => roleName(p.roleId));
   }
 
+  /**
+   * The checker speaks of data types and paths; the form says what to enter instead (review #2,
+   * #13, #29). Other keys (e.g. a text that is too long) keep their own message.
+   */
+  const FRIENDLY: Record<string, string> = {
+    name: 'meet.error.name',
+    time: 'meet.error.time',
+    duration: 'meet.error.duration',
+    preparation: 'meet.error.prep',
+    'onSite.travel': 'meet.error.travel',
+    'scaling.base': 'meet.error.minutes',
+    'scaling.perUnit': 'meet.error.minutes',
+    'scaling.grid': 'meet.error.grid',
+  };
+  const GENERIC = new Set([
+    'error.required',
+    'error.type',
+    'error.number.invalid',
+    'error.time.invalid',
+  ]);
+  const message = (field: string, key: string) =>
+    FRIENDLY[field] && GENERIC.has(key) ? FRIENDLY[field] : key;
+
+  /** "Always", "every 2nd time" ...: the shares the form offers (review #10). */
+  const SHARES = [1, 2, 3, 4].map((n) => ({
+    value: Number((1 / n).toFixed(4)),
+    label: `meet.share.${n}`,
+  }));
+  /** A saved share the list lacks (e.g. 0.7 from a file) stays selectable as it is. */
+  const shareOptions = (current: number | null) =>
+    current === null || SHARES.some((o) => o.value === current)
+      ? SHARES
+      : [...SHARES, { value: current, label: 'meet.share.other' }];
+
+  /** "9:30", "930", "9.30" or "9" become "09:30"; anything else stays for the checker. */
+  function normalTime(raw: string): string {
+    const m = /^\s*(\d{1,2})(?:[:.h]?(\d{2}))?\s*$/.exec(raw);
+    if (!m) return raw;
+    const h = Number(m[1]);
+    const min = Number(m[2] ?? 0);
+    return h < 24 && min < 60
+      ? `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+      : raw;
+  }
+
   const invalid = (field: string) => (errors[field] ? 'true' : undefined);
   const describe = (field: string, extra?: string) =>
     [errors[field] ? `${id(field)}-err` : undefined, extra].filter(Boolean).join(' ') || undefined;
@@ -264,7 +310,7 @@
       name: d.name.trim(),
       categoryId: d.categoryId,
       rule: toRule(d.rule),
-      time: d.time.trim(),
+      time: normalTime(d.time).trim(),
       duration: n(d.duration),
       participants: [
         ...d.participants.map((p) =>
@@ -312,6 +358,24 @@
     const a = whatIfEffect(drafted, $index, team.id);
     return b && a ? { name: team.name, before: b, after: a } : undefined;
   });
+  /**
+   * Invited roles nobody holds here: the numbers count one assumed person with the default weekly
+   * hours for each (#335). Said in the box, so 0 h → 1 h for a unit without members is no
+   * surprise (review #4).
+   */
+  const unfilledNote = $derived.by(() => {
+    const names = draft.participants
+      .filter((p) =>
+        unfilled($workspace, team.id, { roleId: p.roleId, share: 1, fromTeams: p.fromTeams }),
+      )
+      .map((p) => roleName(p.roleId));
+    return names.length === 0
+      ? undefined
+      : $t('meet.effect.unfilled', {
+          roles: [...new Set(names)].join(', '),
+          hours: formatNumber($locale, $workspace.settings.hoursPerWeek, 0),
+        });
+  });
   const scopeName = $derived(
     $workspace.areas.find((a) => a.id === scope)?.name ??
       $workspace.teams.find((x) => x.id === scope)?.name ??
@@ -355,7 +419,9 @@
 
 {#snippet err(field: string, label: string)}
   {#if errors[field]}
-    <p class="field-error" id="{id(field)}-err">{$t(errors[field]!, { path: label })}</p>
+    <p class="field-error" id="{id(field)}-err">
+      {$t(message(field, errors[field]!), { path: label })}
+    </p>
   {/if}
 {/snippet}
 
@@ -425,7 +491,9 @@
           inputmode="numeric"
           autocomplete="off"
           data-field="time"
+          placeholder="09:30"
           bind:value={draft.time}
+          onblur={() => (draft.time = normalTime(draft.time))}
           aria-invalid={invalid('time')}
           aria-describedby={describe('time')}
         />
@@ -630,18 +698,20 @@
                 {/if}
                 <span class="share-label" aria-hidden="true">{$t('meet.participants.share')}</span>
                 <div class="field share">
-                  <input
+                  <select
                     id={id(`participants.${i}.share`)}
-                    type="number"
-                    min="0"
-                    max="1"
-                    step="0.05"
                     data-field="participants.{i}.share"
                     bind:value={p.share}
                     aria-label={$t('meet.participants.shareOf', { role: roleName(p.roleId) })}
                     aria-invalid={invalid(`participants.${i}.share`)}
                     aria-describedby={describe(`participants.${i}.share`, `${uid}-share-hint`)}
-                  />
+                  >
+                    {#each shareOptions(p.share) as o (o.value)}
+                      <option value={o.value}
+                        >{$t(o.label, { value: formatNumber($locale, o.value, 2) })}</option
+                      >
+                    {/each}
+                  </select>
                 </div>
                 <button
                   type="button"
@@ -730,18 +800,20 @@
                 </div>
                 <span class="share-label" aria-hidden="true">{$t('meet.participants.share')}</span>
                 <div class="field share">
-                  <input
+                  <select
                     id={id(`people.${i}.share`)}
-                    type="number"
-                    min="0"
-                    max="1"
-                    step="0.05"
                     data-field="people.{i}.share"
                     bind:value={p.share}
                     aria-label={$t('meet.participants.shareOf', { role: personName(p.personId) })}
                     aria-invalid={invalid(`people.${i}.share`)}
                     aria-describedby={describe(`people.${i}.share`, `${uid}-share-hint`)}
-                  />
+                  >
+                    {#each shareOptions(p.share) as o (o.value)}
+                      <option value={o.value}
+                        >{$t(o.label, { value: formatNumber($locale, o.value, 2) })}</option
+                      >
+                    {/each}
+                  </select>
                 </div>
                 <button
                   type="button"
@@ -799,12 +871,15 @@
           compact
           live={false}
           error={after ? undefined : $t('meet.effect.invalid')}
+          note={after ? unfilledNote : undefined}
         />
       </div>
     {/if}
 
     <div class="actions">
-      <button type="submit" class="primary">{$t('meet.save')}</button>
+      <button type="submit" class="primary"
+        >{$t(untrack(() => event.id) === '' ? 'meet.create' : 'meet.update')}</button
+      >
       <button type="button" onclick={cancel}>{$t('meet.cancel')}</button>
     </div>
   </form>
@@ -831,6 +906,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+  }
+  /* A message wraps inside its field instead of widening it, so the row keeps its layout (#29). */
+  .field > .field-error {
+    contain: inline-size;
   }
   .grow {
     flex: 1 1 14rem;
@@ -902,14 +981,14 @@
   }
   .part-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 5rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr) 10rem 2.5rem;
     grid-template-areas: 'role share remove';
     gap: 0.4rem;
     align-items: center;
     max-width: 34rem;
   }
   .in-area .part-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem) 5rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem) 10rem 2.5rem;
     grid-template-areas: 'role who share remove';
     max-width: 44rem;
   }
@@ -994,7 +1073,7 @@
       display: none;
     }
     .in-area .parts .part-grid {
-      grid-template-columns: minmax(0, 1fr) 5rem 2.5rem;
+      grid-template-columns: minmax(0, 1fr) 10rem 2.5rem;
       grid-template-areas:
         'role role remove'
         'who share .';
@@ -1017,8 +1096,7 @@
     flex-direction: column;
     gap: 0.5rem;
   }
-  .parts select,
-  .parts input {
+  .parts select {
     width: 100%;
   }
   .add {
