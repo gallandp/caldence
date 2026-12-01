@@ -34,7 +34,7 @@ test('the area overview counts clash days and opens the example in the calendar'
   await expect(panel.locator('[aria-live="polite"]')).toContainText('Week 1');
   await expect(page.getByLabel('Person', { exact: true })).toHaveValue('person-robin');
   const monday = panel.locator('section', {
-    has: page.getByRole('heading', { name: 'Monday, January 4, 2027' }),
+    has: page.getByRole('heading', { name: 'Monday, January 4' }),
   });
   await expect(
     monday.getByText('Overlap: Sprint Planning (Team Gamma) and Replenishment (Team Delta)'),

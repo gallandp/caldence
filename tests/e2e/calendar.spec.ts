@@ -384,10 +384,16 @@ test('the month fits a laptop screen and keeps its roomy rows on large ones', as
       return box.y + box.height;
     })
     .toBeLessThanOrEqual(800);
-  // A day with a cadence tag and a meeting keeps the tag; the hours still show the meeting.
-  await expect(cellOf(page, '2027-05-13').locator('.bar-label')).toHaveText('Sprint 10');
-  await expect(cellOf(page, '2027-05-13').locator('.chip')).toHaveCount(0);
-  await expect(cellOf(page, '2027-05-13')).toContainText('5.0 h');
+  // A day with a sprint and a meeting keeps the sprint label; the hours still show the meeting.
+  // The sprint bar takes no row height, so whether the meeting fits as a chip or is counted as
+  // "+1 more" depends only on whether its name wraps in the font at hand.
+  const may13 = cellOf(page, '2027-05-13');
+  await expect(may13.locator('.bar-label')).toHaveText('Sprint 10');
+  await expect(may13).toContainText('5.0 h');
+  const chips13 = await may13.locator('.chip').count();
+  if (chips13 === 0) await expect(may13.locator('.more')).toHaveText('+1 more');
+  else expect(chips13).toBe(1);
+  expect(await may13.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
 
   await page.setViewportSize({ width: 2560, height: 1440 });
   const row = panel(page).locator('tbody tr').first();
@@ -408,7 +414,11 @@ test('meeting names wrap to two lines and the rest is counted as "+n more"', asy
   }));
   expect(lines).toBeLessThanOrEqual(2);
   expect(clipped).toBe(false);
-  await expect(cellOf(page, '2027-01-07').locator('.more')).toHaveText('+2 more');
+  // Two meetings: the chips that fit (one or none, by the font's wrapping) and "+n more" for the rest.
+  const jan7 = cellOf(page, '2027-01-07');
+  const chips7 = await jan7.locator('.chip').count();
+  expect(chips7).toBeLessThanOrEqual(1);
+  await expect(jan7.locator('.more')).toHaveText(`+${2 - chips7} more`);
   // A name in two lines does not stretch the fitted week.
   const heights = await panel(page)
     .locator('tbody tr')
