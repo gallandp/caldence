@@ -214,7 +214,7 @@
         >{/if}{/if}
   </div>
   {#if offStart && !$presenting}
-    <p class="off-start" data-cadence-off-start>
+    <p class="off-start" data-cadence-off-start data-no-print>
       {offText}
       <button
         type="button"
