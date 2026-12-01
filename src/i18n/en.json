@@ -411,6 +411,8 @@
   "team.roles.hint": "Shared by the whole file.",
   "team.people.noTeam": "not assigned yet",
   "team.pool.hint": "Add, rename or delete people and roles for all {levelTeamsLc} here. Who belongs to {team} is listed above under Members.",
+  "team.pool.lineHint": "With a line, people are maintained only in Line › Staff. Here you see the line unit they belong to and where they work.",
+  "team.pool.editInLine": "Edit in Line › Staff",
   "team.pool.roles.one": "{n} role",
   "team.pool.roles.other": "{n} roles",
   "team.pool": "All people and roles in this file",

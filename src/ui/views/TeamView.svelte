@@ -22,7 +22,8 @@
   import ImpactCheck from '../components/ImpactCheck.svelte';
   import ImpactTag from '../components/ImpactTag.svelte';
   import UnitChip from '../components/UnitChip.svelte';
-  import { lineSelection, lineUnitsById, hasLine } from '../../core/model';
+  import { LINE_ROOT, lineSelection, lineUnitsById, hasLine } from '../../core/model';
+  import { openPlace } from '../state/jump';
   import { productMeetings } from '../../core/demand';
   import { hasOwnerRoles } from '../../core/owners';
   import FieldError from '../components/FieldError.svelte';
@@ -243,7 +244,7 @@
    * "Alpha 20 h · Beta 18 h · Platform (area) 4 h · Σ 42 h", or that the person is in no team and
    * no area. A person is in an area when they are its member or have hours there (#252).
    */
-  function teamsOf(personId: string): string {
+  function teamsOf(personId: string, inLine = false): string {
     const ws = $workspace;
     const parts = [
       ...ws.teams
@@ -262,7 +263,7 @@
           h: areaHours(ws, a.id, personId),
         })),
     ];
-    if (parts.length === 0) return $t('team.people.noTeam');
+    if (parts.length === 0) return inLine ? '' : $t('team.people.noTeam');
     const list = parts.map((x) => x.text(hours(x.h)));
     if (parts.length > 1)
       list.push($t('team.people.sum', { hours: hours(parts.reduce((s, x) => s + x.h, 0)) }));
@@ -762,23 +763,57 @@
         <div class="cards">
           <!-- Outside the key blocks: the lists keep focus while they change the workspace. -->
           <div class="card">
-            <ListEditor
-              kind="people"
-              items={$workspace.people}
-              heading={$t('settings.people')}
-              hint={$t('team.people.hint')}
-              addLabel={$t('settings.people.add')}
-              create={(name) => ({ name })}
-              confirmRemove={confirmPerson}
-            >
-              {#snippet extra(person)}
-                {@const over = overText(person.id)}
-                <span class="teams-of"
-                  >{teamsOf(person.id)}{#if over}
-                    <span class="over" data-overbooked>{over}</span>{/if}</span
+            {#if withLine}
+              <!-- With a line, people are kept in Line › Staff only (#8): here they are read-only,
+                   with the line unit they belong to. -->
+              <section class="people-ro" data-people-readonly aria-labelledby="{uid}-people-ro-h">
+                <h3 id="{uid}-people-ro-h">{$t('settings.people')}</h3>
+                <p class="hint">{$t('team.pool.lineHint')}</p>
+                <button
+                  type="button"
+                  class="to-staff"
+                  data-edit-in-line
+                  onclick={() => openPlace(LINE_ROOT, 'people')}
+                  >{$t('team.pool.editInLine')}</button
                 >
-              {/snippet}
-            </ListEditor>
+                <ul>
+                  {#each $workspace.people as person (person.id)}
+                    {@const unit = lineUnitOf(person.id)}
+                    {@const over = overText(person.id)}
+                    <li>
+                      <span class="name">{person.name}</span>
+                      {#if unit}
+                        <UnitChip selection={lineSelection(unit.id)} name={unit.name} line />
+                      {:else}
+                        <span class="no-line">{$t('cross.noLine')}</span>
+                      {/if}
+                      <span class="teams-of"
+                        >{teamsOf(person.id, !!unit)}{#if over}
+                          <span class="over" data-overbooked>{over}</span>{/if}</span
+                      >
+                    </li>
+                  {/each}
+                </ul>
+              </section>
+            {:else}
+              <ListEditor
+                kind="people"
+                items={$workspace.people}
+                heading={$t('settings.people')}
+                hint={$t('team.people.hint')}
+                addLabel={$t('settings.people.add')}
+                create={(name) => ({ name })}
+                confirmRemove={confirmPerson}
+              >
+                {#snippet extra(person)}
+                  {@const over = overText(person.id)}
+                  <span class="teams-of"
+                    >{teamsOf(person.id)}{#if over}
+                      <span class="over" data-overbooked>{over}</span>{/if}</span
+                  >
+                {/snippet}
+              </ListEditor>
+            {/if}
           </div>
           <div class="card">
             <RoleList />
@@ -824,6 +859,37 @@
     min-height: 2.75rem;
     padding-block: 0.6rem;
     color: var(--accent-text);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .people-ro ul {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .people-ro li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .people-ro .teams-of {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .people-ro .teams-of:empty {
+    display: none;
+  }
+  .to-staff {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
     font-weight: 600;
     cursor: pointer;
   }
