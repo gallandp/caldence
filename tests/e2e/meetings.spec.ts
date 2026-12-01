@@ -132,7 +132,7 @@ test('selected weekdays show on those days only, and none selected is refused in
   const group = form.getByRole('group', { name: 'Weekdays' });
   for (const d of ['Tuesday', 'Wednesday', 'Friday']) await group.getByLabel(d).uncheck();
   await group.getByLabel('Thursday').check();
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form).toBeHidden();
   await expect(row(page, 'M days')).toContainText('On Monday and Thursday');
 
@@ -160,7 +160,7 @@ test('selected weekdays show on those days only, and none selected is refused in
   await g2.getByLabel('Monday').uncheck();
   await g2.getByLabel('Thursday').uncheck();
   for (const d of ['Thursday', 'Monday']) await expect(g2.getByLabel(d)).not.toBeChecked();
-  await again.getByRole('button', { name: 'Save' }).click();
+  await again.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(g2.getByText('Required field missing: Weekdays')).toBeVisible();
   await expect(g2).toHaveAttribute('aria-describedby', /.+/);
   await expect(g2.getByLabel('Monday')).toBeFocused();
@@ -272,27 +272,63 @@ test('the scaled example event shows its effective duration as scaled', async ({
 test('an invalid time is shown inline and focus moves to the field', async ({ page }) => {
   await openMeetings(page);
   const form = await startNew(page, 'Bad time');
-  const time = form.getByLabel('Time (HH:MM)');
+  const time = form.getByLabel('Time', { exact: true });
   await time.fill('25:00');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(time).toBeFocused();
   await expect(time).toHaveAttribute('aria-invalid', 'true');
   await expect(time).toHaveAttribute('aria-describedby', /.+/);
-  await expect(form.getByText(/Invalid time/)).toBeVisible();
+  await expect(
+    form.getByText('Please enter a time from 00:00 to 23:59, e.g. 09:30.'),
+  ).toBeVisible();
   await expect(row(page, 'Bad time')).toHaveCount(0);
   await time.fill('10:30');
   await expect(time).not.toHaveAttribute('aria-invalid', 'true');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(row(page, 'Bad time')).toContainText('10:30');
 });
 
 test('an empty name is refused and the first invalid field gets focus', async ({ page }) => {
   await openMeetings(page);
   const form = await startNew(page, '');
-  await form.getByLabel('Time (HH:MM)').fill('99:99');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByLabel('Time', { exact: true }).fill('99:99');
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form.getByLabel('Name', { exact: true })).toBeFocused();
   await expect(form.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('the form explains what to enter and keeps its layout (review #2, #13, #29)', async ({
+  page,
+}) => {
+  await openMeetings(page);
+  const form = await startNew(page, '');
+  await expect(form.getByRole('button', { name: 'Create meeting' })).toBeVisible();
+  const duration = form.getByLabel('Duration (minutes)');
+  const before = await duration.boundingBox();
+  await duration.fill('0');
+  await form.getByRole('button', { name: 'Create meeting' }).click();
+  await expect(form.getByText('Please enter a name.')).toBeVisible();
+  await expect(form.getByText('At least 1 minute, at most 1440 (whole minutes).')).toBeVisible();
+  // The message wraps inside the field instead of widening it.
+  const after = await duration.boundingBox();
+  expect(Math.abs(after!.width - before!.width)).toBeLessThan(2);
+  // A short time is completed on leaving the field.
+  const time = form.getByLabel('Time', { exact: true });
+  await time.fill('930');
+  await time.blur();
+  await expect(time).toHaveValue('09:30');
+});
+
+test('the effect says when it counts an assumed person for a role nobody holds (review #4)', async ({
+  page,
+}) => {
+  await openMeetings(page);
+  const form = await startNew(page, 'Dev sync');
+  const note = form.getByText(/Nobody holds the role Developer here yet/);
+  await expect(note).toHaveCount(0);
+  await form.getByRole('button', { name: 'Invite role' }).click();
+  await form.getByLabel('Role', { exact: true }).nth(2).selectOption({ label: 'Developer' });
+  await expect(note).toBeVisible();
 });
 
 test('Escape cancels, and Edit returns focus to its button', async ({ page }) => {
@@ -309,7 +345,7 @@ test('Escape cancels, and Edit returns focus to its button', async ({ page }) =>
   await edit.click();
   await panel(page)
     .getByRole('region', { name: 'Edit Weekly Sync' })
-    .getByRole('button', { name: 'Save' })
+    .getByRole('button', { name: /^(Create meeting|Apply changes)$/ })
     .click();
   await expect(edit).toBeFocused();
 });
@@ -326,17 +362,17 @@ test('a role listed twice is refused inline before saving', async ({ page }) => 
   await expect(roles.nth(0)).toHaveAttribute('aria-invalid', 'true');
   await expect(form.getByText('This role is already listed.')).toHaveCount(2);
   // Other fields are still checked, so every problem is shown at once.
-  await form.getByLabel('Time (HH:MM)').fill('25:00');
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(form.getByLabel('Time (HH:MM)')).toBeFocused();
-  await expect(form.getByLabel('Time (HH:MM)')).toHaveAttribute('aria-invalid', 'true');
+  await form.getByLabel('Time', { exact: true }).fill('25:00');
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
+  await expect(form.getByLabel('Time', { exact: true })).toBeFocused();
+  await expect(form.getByLabel('Time', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   await expect(roles.nth(1)).toHaveAttribute('aria-invalid', 'true');
   await expect(row(page, 'Dup roles')).toHaveCount(0);
-  await form.getByLabel('Time (HH:MM)').fill('09:00');
+  await form.getByLabel('Time', { exact: true }).fill('09:00');
   await roles.nth(1).selectOption({ label: 'Scrum Master' });
   await expect(form.getByText('This role is already listed.')).toHaveCount(0);
   await expect(roles.nth(0)).not.toHaveAttribute('aria-invalid', 'true');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(row(page, 'Dup roles')).toContainText('Scrum Master');
 });
 
@@ -579,7 +615,7 @@ test('participants are aligned rows: role, share and remove, with column heads o
   await expect(roles.nth(2)).toBeFocused();
   // One visible "Role" head for all rows; each share field names its role.
   await expect(form.getByText('Role', { exact: true })).toHaveCount(1);
-  const share = form.getByLabel('Share (0–1): Developer');
+  const share = form.getByLabel('How often: Developer');
   await expect(share).toHaveValue('1');
   const remove = form.getByRole('button', { name: 'Remove Developer' });
   const [r, s, x] = await Promise.all([
@@ -593,19 +629,21 @@ test('participants are aligned rows: role, share and remove, with column heads o
   await expect(roles).toHaveCount(2);
   await expect(form.getByRole('button', { name: 'Invite role' })).toBeFocused();
 
-  // A share out of range is explained under its row, naming the role.
-  await form.getByLabel('Share (0–1): Scrum Master').fill('2');
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(form.getByText(/Scrum Master/).filter({ visible: true })).not.toHaveCount(0);
-  await expect(form.getByLabel('Share (0–1): Scrum Master')).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  );
-  await form.getByLabel('Share (0–1): Scrum Master').fill('1');
+  // How often is a choice in words, not a number from 0 to 1 (review #10).
+  const often = form.getByLabel('How often: Scrum Master');
+  await expect(often.locator('option')).toHaveText([
+    'Always',
+    'Every 2nd time',
+    'Every 3rd time',
+    'Every 4th time',
+  ]);
+  await often.selectOption({ label: 'Every 2nd time' });
+  await expect(often).toHaveValue('0.5');
+  await often.selectOption({ label: 'Always' });
 
   // On a phone the role gets its own row and the share its own label; nothing overflows.
   await page.setViewportSize({ width: 375, height: 800 });
-  await expect(form.getByText('Share (0–1)').filter({ visible: true })).toHaveCount(2);
+  await expect(form.getByText('How often', { exact: true }).filter({ visible: true })).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const results = await new AxeBuilder({ page }).include('#panel-meetings').analyze();
   expect(results.violations).toEqual([]);
@@ -648,6 +686,6 @@ test('the form shows the effect of a change before Save; Cancel keeps the file',
     effect.getByText(/^\+0\.5 h · \+€50 per week · meeting load Team Alpha: \d+%\s→\s\d+%$/),
   ).toBeVisible();
   await expect(effect.locator('dl')).toHaveCSS('position', 'absolute');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(row(page, 'Weekly Sync')).toContainText('30 min');
 });

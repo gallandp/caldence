@@ -26,7 +26,7 @@ test('invites a person from another team by name, and their time shows in the lo
   await expect(pick).toBeFocused();
   await expect(pick.locator('optgroup').first()).toHaveAttribute('label', 'In Team Alpha');
   await pick.selectOption({ label: 'Kim' });
-  await people.getByLabel('Share (0–1): Kim').fill('0.5');
+  await people.getByLabel('How often: Kim').selectOption({ label: 'Every 2nd time' });
 
   const axe = await new AxeBuilder({ page })
     .include('.eventform')
@@ -34,7 +34,7 @@ test('invites a person from another team by name, and their time shows in the lo
     .analyze();
   expect(axe.violations).toEqual([]);
 
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form).toBeHidden();
   await expect(row(page, 'Backlog Refinement')).toContainText('Kim (by name) · 50%');
 
@@ -61,7 +61,7 @@ test('a person who also comes through their role is told they count once', async
   // Listing the same person twice is refused on save.
   await people.getByRole('button', { name: 'Invite person' }).click();
   await people.getByLabel('Person', { exact: true }).last().selectOption({ label: 'Alex' });
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: /^(Create meeting|Apply changes)$/ }).click();
   await expect(form).toBeVisible();
   await expect(people.getByText('This person is already listed.').first()).toBeVisible();
 });
