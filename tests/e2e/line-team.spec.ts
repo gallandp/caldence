@@ -4,6 +4,7 @@ import { lineWorkspace, staffingWorkspace } from './line-fixture';
 import {
   autosaved,
   openExample,
+  openPeoplePool,
   openWorkspaceFile,
   pickUnit,
   showView,
@@ -557,4 +558,30 @@ test('own line levels: add one in Settings and put a unit on it (#408)', async (
   await edit.getByRole('button', { name: 'Apply' }).click();
   await expect(edit).toBeHidden();
   await expect(page.locator('.switcher .pick')).toContainText('Line team');
+});
+
+test('with a line the product pool shows people read-only with their line unit (#8)', async ({
+  page,
+}) => {
+  await openWorkspaceFile(page, lineWorkspace(), 'line.caldence.json');
+  await pickUnit(page, 'Team Alpha');
+  await page.locator('#tab-team').click();
+  await openPeoplePool(page);
+  const people = page.getByRole('region', { name: 'People', exact: true });
+  await expect(people).toBeVisible();
+  await expect(people.getByText('not assigned yet')).toHaveCount(0);
+  await expect(people.getByLabel(/^Name of /)).toHaveCount(0);
+  await expect(
+    people.getByRole('button', { name: 'Open Orvalis Ware in the line' }).first(),
+  ).toBeVisible();
+  // The roles stay editable here.
+  await expect(page.getByRole('region', { name: 'Roles', exact: true })).toBeVisible();
+  await people.getByRole('button', { name: 'Edit in Line › Staff' }).click();
+  await expect(
+    page.getByRole('radiogroup', { name: 'World' }).getByRole('radio', { name: 'Line' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('tab', { name: 'Staff', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });

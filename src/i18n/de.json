@@ -411,6 +411,8 @@
   "team.roles.hint": "Gelten für die ganze Datei.",
   "team.people.noTeam": "noch nirgends zugeordnet",
   "team.pool.hint": "Hier legen Sie Personen und Rollen für alle {levelTeams} an, benennen sie um oder löschen sie. Wer zu {team} gehört, steht oben unter „Mitglieder“.",
+  "team.pool.lineHint": "Mit einer Linie pflegen Sie Personen nur unter Linie › Personal. Hier sehen Sie, zu welcher Linieneinheit sie gehören und wo sie arbeiten.",
+  "team.pool.editInLine": "In Linie › Personal bearbeiten",
   "team.pool.roles.one": "{n} Rolle",
   "team.pool.roles.other": "{n} Rollen",
   "team.pool": "Alle Personen und Rollen dieser Datei",
