@@ -8,7 +8,6 @@
       radial-gradient(38% 42% at 12% 12%, var(--backdrop-1), transparent 70%),
       radial-gradient(34% 40% at 92% 18%, var(--backdrop-2), transparent 70%),
       radial-gradient(40% 44% at 60% 100%, var(--backdrop-3), transparent 70%), var(--bg);
-    background-attachment: fixed;
   }
 
   /* One recipe for every glass surface. */
