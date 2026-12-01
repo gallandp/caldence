@@ -30,7 +30,7 @@
   /* Blur only on surfaces without fixed-position children: backdrop-filter would anchor the person
    card and the undo toast inside view cards to the card instead of the window. Cards rely on
    the opaque-enough glass colour alone. */
-  #app :is(.content > .bar:not(.context), .segmented, .kpi, .tile, .start, .tabbar) {
+  #app :is(.content > .bar:not(.context), .start, .tabbar) {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
   }
