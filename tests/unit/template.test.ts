@@ -554,3 +554,34 @@ describe('templateStart', () => {
     });
   });
 });
+
+describe('applyTemplateToTeam (empty product)', () => {
+  it('gives a team without meetings the template meetings and keeps its id and name', async () => {
+    const { applyTemplateToTeam } = await import('../../src/core/template');
+    const { addTeam } = await import('../../src/core/edit');
+    const [ws, id] = addTeam(emptyWorkspace('2027-02-10'), 'Orbit', '2027-02-10');
+    const scrum = builtinTemplate('scrum', 'en');
+    const r = applyTemplateToTeam(ws, scrum, id, '2027-02-10');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.teams).toHaveLength(1);
+    const team = r.value.teams[0]!;
+    expect(team.id).toBe(id);
+    expect(team.name).toBe('Orbit');
+    expect(team.events.length).toBe(scrum.team.events.length);
+    expect(r.value.categories.length).toBeGreaterThan(0);
+    expect(r.value.areas).toHaveLength(0);
+  });
+
+  it('refuses a team that already has meetings', async () => {
+    const { applyTemplateToTeam } = await import('../../src/core/template');
+    const scrum = builtinTemplate('scrum', 'en');
+    const made = applyTemplate(emptyWorkspace('2027-02-10'), scrum, {
+      name: 'A',
+      today: '2027-02-10',
+    });
+    if (!made.ok) throw new Error('setup');
+    const [ws, id] = made.value;
+    expect(applyTemplateToTeam(ws, scrum, id, '2027-02-10').ok).toBe(false);
+  });
+});

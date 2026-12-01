@@ -367,3 +367,38 @@ export function teamToTemplate(
   }
   return template;
 }
+
+/**
+ * Gives an existing team without meetings the template's cadence, cycles, categories, roles and
+ * meetings (an empty product, review finding 1). Members, hours and the name stay; a template's
+ * area level is left out. Refused while the team already has meetings.
+ */
+export function applyTemplateToTeam(
+  ws: Workspace,
+  template: Template,
+  teamId: string,
+  today: ISODate,
+): Result<Workspace> {
+  const target = ws.teams.find((t) => t.id === teamId);
+  if (!target) return fail([{ path: `teams.${teamId}`, key: 'error.ref.unknown' }]);
+  if (target.events.length > 0) return fail([{ path: `teams.${teamId}`, key: 'error.type' }]);
+  const teamOnly: Template = { ...template, area: undefined };
+  const applied = applyTemplate(ws, teamOnly, { name: target.name, today, joinArea: null });
+  if (!applied.ok) return applied;
+  const [out, tempId] = applied.value;
+  const temp = out.teams.find((t) => t.id === tempId)!;
+  out.teams = out.teams
+    .filter((t) => t.id !== tempId)
+    .map((t) =>
+      t.id === teamId
+        ? {
+            ...t,
+            cadence: temp.cadence,
+            cycles: temp.cycles,
+            events: temp.events,
+            templateId: temp.templateId,
+          }
+        : t,
+    );
+  return validate(out);
+}
