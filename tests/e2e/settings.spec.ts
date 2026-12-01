@@ -404,6 +404,16 @@ test('level names rename the team labels, with presets and own names', async ({ 
   await choice.selectOption({ label: 'Platform / Product' });
   await expect(page.getByRole('tab', { name: 'Product', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Product actions' })).toBeVisible();
+  // One add entry in the product menu, named after the level (#6); it opens the wizard.
+  await page.getByRole('button', { name: 'Product actions' }).click();
+  const menu = page.locator('.switcher .menu');
+  await expect(menu.getByRole('button', { name: 'Add product', exact: true })).toHaveCount(1);
+  await expect(menu.getByRole('button', { name: /team/i })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Add product', exact: true }).click();
+  const wizard = page.getByRole('dialog', { name: 'Add product' });
+  await expect(wizard.getByRole('radio', { name: 'No template', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(wizard).toBeHidden();
 
   await choice.selectOption({ label: 'Own names' });
   const lower = page.getByLabel('Lower level');
