@@ -53,7 +53,38 @@
     0 1px 2px light-dark(rgb(15 20 38 / 0.04), rgb(0 0 0 / 0.5)),
     0 8px 24px -8px light-dark(rgb(15 20 38 / 0.1), rgb(0 0 0 / 0.5));
   --shadow-lg: 0 24px 64px -16px rgb(15 20 38 / 0.35);
+  /* Glass (#531): translucent surfaces over a soft colour backdrop. Opaque enough that every text
+     token keeps at least 4.5:1 over the most saturated backdrop colour (checked by hand for #531; placeholders sit in solid fields). */
+  --backdrop-1: light-dark(#d9d3ff, #2a2070);
+  --backdrop-2: light-dark(#c8f1ff, #0a4258);
+  --backdrop-3: light-dark(#ffe0f1, #4a1840);
+  --glass: light-dark(rgb(255 255 255 / 0.72), rgb(18 21 42 / 0.66));
+  --glass-2: light-dark(rgb(255 255 255 / 0.56), rgb(30 35 66 / 0.6));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.12));
+  --glass-blur: blur(24px) saturate(170%);
+  --glass-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 10px 36px -14px light-dark(rgb(40 30 120 / 0.3), rgb(0 0 0 / 0.7));
+  --side-glass: rgb(14 17 36 / 0.82);
   --font: system-ui, -apple-system, 'Segoe UI Variable', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* No glass where the browser cannot blur, or the person asked for less transparency: the same
+   tokens resolve to solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: var(--surface);
+    --glass-2: var(--surface-2);
+    --side-glass: var(--side-bg);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-2: var(--surface-2);
+    --side-glass: var(--side-bg);
+    --glass-blur: none;
+  }
 }
 
 /* Forced colours: text on the accent uses the system button text. Chromium keeps the authored colour

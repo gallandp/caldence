@@ -334,8 +334,8 @@ test('on phones the overview fits the screen and shows each team with its cost (
   // The tab bar stays fixed at the bottom.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = (await page.getByRole('navigation', { name: 'Views' }).boundingBox())!;
-  expect(bar.x).toBe(0);
-  expect(Math.round(bar.y + bar.height)).toBe(844);
+  expect(bar.x).toBe(12);
+  expect(Math.round(bar.y + bar.height)).toBe(836);
 });
 
 test('on phones the most expensive meetings are cards with the cost in view (#283)', async ({
