@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.53.1 – 2026-12-01
+
+### Fixed
+
+- Automatic deployments get their upload credentials again (#544). (#546)
+
 ## 1.53.0 – 2026-12-01
 
 ### Changed
