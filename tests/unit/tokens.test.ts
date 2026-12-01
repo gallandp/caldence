@@ -38,6 +38,15 @@ for (const [name, t] of [
       expect(contrastRatio(t['line']!, t['surface']!)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t['side-text']!, t['side-bg']!)).toBeGreaterThanOrEqual(4.5);
     });
+    // Glass (#531): views float over a colour backdrop. Muted text keeps 4.5:1 even where it sits
+    // right on the most saturated backdrop colour, without the glass card behind it.
+    it('muted text reaches 4.5:1 on every backdrop colour', () => {
+      for (const bg of ['backdrop-1', 'backdrop-2', 'backdrop-3'])
+        expect(
+          contrastRatio(t['text-muted']!, t[bg]!),
+          `text-muted on ${bg}`,
+        ).toBeGreaterThanOrEqual(4.5);
+    });
     // --border is decorative only; control outlines use --border-strong.
     it('focus, accent and control borders reach 3:1 on bg and surface', () => {
       for (const fg of ['focus', 'accent', 'border-strong'])

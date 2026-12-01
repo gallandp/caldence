@@ -274,21 +274,26 @@
   .body p {
     margin: 0;
   }
+  /* The control a step names, as a flat inline token (usability finding 27): no frame, no shadow
+     and no pointer, so it reads as a label to look for in the app, not as a button to press here. */
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.45rem;
-    padding: 0.3rem 0.75rem;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: 0 1px 2px rgb(15 20 38 / 0.08);
-    font-size: 0.85rem;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+    padding: 0.1rem 0.45rem;
+    border: 0;
+    border-radius: 0.3rem;
+    background: var(--surface-2);
+    box-shadow: none;
+    color: var(--text);
+    font-size: 0.875rem;
     font-weight: 600;
+    line-height: 1.5;
+    cursor: default;
+    user-select: text;
   }
   .chip.tab {
-    border-color: transparent;
     background: var(--accent-soft);
     color: var(--accent-text);
   }
