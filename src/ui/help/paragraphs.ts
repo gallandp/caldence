@@ -29,7 +29,6 @@ export const PARAGRAPHS: Record<string, Record<string, Label>> = {
     saveAs: 'file.saveAs',
     team: 'team.switcher.label',
     actions: 'team.actions',
-    plan: 'setup.another',
     addTeam: 'team.add',
     rename: 'team.rename',
     duplicate: 'team.duplicate',
@@ -139,7 +138,7 @@ export const PARAGRAPHS: Record<string, Record<string, Label>> = {
     assumptions: 'team.assumptions',
   },
   'help.views.split': {
-    another: 'setup.another',
+    another: 'team.add',
     members: 'team.members',
     people: 'settings.people',
     hpw: 'settings.hoursPerWeek',

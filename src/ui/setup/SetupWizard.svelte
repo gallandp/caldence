@@ -107,7 +107,7 @@
   );
   const words = $derived(ownNames ? $levels : levelWords({ preset }, $locale));
   const titleKey = $derived(
-    mode === 'team' ? (withFrame ? 'setup.title' : 'setup.another') : `setup.${mode}.title`,
+    mode === 'team' ? (withFrame ? 'setup.title' : 'team.dialog.add') : `setup.${mode}.title`,
   );
   /** The org rows someone typed into; empty extra rows are ignored. */
   const filledRows = $derived(rows.filter((r) => r.name.trim() !== '' || r.teams.trim() !== ''));
