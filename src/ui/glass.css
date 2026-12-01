@@ -2,123 +2,124 @@
    Apple's Liquid Glass. Only colours, radii, blur and shadows change here; layout stays as it is.
    The tokens fall back to solid surfaces without backdrop-filter or with reduced transparency. */
 
-body {
-  background:
-    radial-gradient(38% 42% at 12% 12%, var(--backdrop-1), transparent 70%),
-    radial-gradient(34% 40% at 92% 18%, var(--backdrop-2), transparent 70%),
-    radial-gradient(40% 44% at 60% 100%, var(--backdrop-3), transparent 70%), var(--bg);
-  background-attachment: fixed;
-}
+@media screen {
+  body {
+    background:
+      radial-gradient(38% 42% at 12% 12%, var(--backdrop-1), transparent 70%),
+      radial-gradient(34% 40% at 92% 18%, var(--backdrop-2), transparent 70%),
+      radial-gradient(40% 44% at 60% 100%, var(--backdrop-3), transparent 70%), var(--bg);
+    background-attachment: fixed;
+  }
 
-/* One recipe for every glass surface. */
-#app
-  :is(
-    [role='tabpanel'] > :not(h2, .stack, .eyebrow),
-    .stack .card,
-    .content > .bar:not(.context),
-    .segmented,
-    .kpi,
-    .tile,
-    .start,
-    .tabbar
-  ) {
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-shadow);
-}
-/* Blur only on surfaces without fixed-position children: backdrop-filter would anchor the person
-   card and the undo toast inside view cards to the card instead of the window. Cards rely on
-   the opaque-enough glass colour alone. */
-#app :is(.content > .bar:not(.context), .segmented, .kpi, .tile, .start, .tabbar) {
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-}
-#app :is([role='tabpanel'] > :not(h2, .stack, .eyebrow), .stack .card, .start) {
-  border-radius: 1.25rem;
-}
-#app :is(.kpi, .tile) {
-  border-radius: 1rem;
-}
-
-/* Sidebar: a dark pane of glass that floats beside the content. */
-#app .sidebar {
-  background: var(--side-glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-}
-@media (min-width: 60.0625rem) {
-  #app .sidebar {
-    top: 0.75rem;
-    height: calc(100vh - 1.5rem);
-    margin-block: 0.75rem;
-    border: 1px solid rgb(255 255 255 / 0.1);
-    border-radius: 1.5rem;
+  /* One recipe for every glass surface. */
+  #app
+    :is(
+      [role='tabpanel'] > :not(h2, .stack, .eyebrow),
+      .stack .card,
+      .content > .bar:not(.context),
+      .segmented,
+      .kpi,
+      .tile,
+      .start,
+      .tabbar
+    ) {
+    background: var(--glass);
+    border: 1px solid var(--glass-edge);
     box-shadow: var(--glass-shadow);
   }
-}
-@media (max-width: 60rem) {
-  #app .sidebar {
-    border-radius: 0 0 1.25rem 1.25rem;
+  /* Blur only on surfaces without fixed-position children: backdrop-filter would anchor the person
+   card and the undo toast inside view cards to the card instead of the window. Cards rely on
+   the opaque-enough glass colour alone. */
+  #app :is(.content > .bar:not(.context), .segmented, .kpi, .tile, .start, .tabbar) {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
-}
-
-/* File bar: a pill with name, saved chip and actions. */
-#app .content > .bar:not(.context) {
-  margin: 0.75rem 2rem 0;
-  border-radius: 999px;
-  padding-inline: 1.25rem 0.6rem;
-}
-#app .content > .bar:not(.context) .buttons button {
-  border-radius: 999px;
-}
-@media (max-width: 60rem) {
-  #app .content > .bar:not(.context) {
-    margin-inline: 1rem;
-  }
-}
-@media (max-width: 40rem) {
-  #app .content > .bar:not(.context) {
-    margin: 0.5rem 0.75rem 0;
+  #app :is([role='tabpanel'] > :not(h2, .stack, .eyebrow), .stack .card, .start) {
     border-radius: 1.25rem;
-    padding: 0.5rem 0.5rem 0.5rem 1rem;
   }
-}
+  #app :is(.kpi, .tile) {
+    border-radius: 1rem;
+  }
 
-/* Segmented controls: a glass track with pill segments. */
-#app .segmented {
-  background: var(--glass-2);
-  border-radius: 999px;
-}
-#app .segmented button {
-  border-radius: 999px;
-}
+  /* Sidebar: a dark pane of glass that floats beside the content. */
+  #app .sidebar {
+    background: var(--side-glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  @media (min-width: 60.0625rem) {
+    #app .sidebar {
+      top: 0.75rem;
+      height: calc(100vh - 1.5rem);
+      margin-block: 0.75rem;
+      border: 1px solid rgb(255 255 255 / 0.1);
+      border-radius: 1.5rem;
+      box-shadow: var(--glass-shadow);
+    }
+  }
+  @media (max-width: 60rem) {
+    #app .sidebar {
+      border-radius: 0 0 1.25rem 1.25rem;
+    }
+  }
 
-/* Phones: the tab bar floats above the bottom edge. */
-@media (max-width: 40rem) {
-  #app .tabbar {
-    inset: auto 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
-    padding: 0.3rem;
-    border-radius: 1.5rem;
+  /* File bar: a pill with name, saved chip and actions. */
+  #app .content > .bar:not(.context) {
+    /* Above the filter bar that follows, so the file menu's panel is not covered (the blur makes
+     the bar its own stacking context). Margin plus padding stay within the old 2rem padding. */
+    position: relative;
+    z-index: 16;
+    margin: 0.75rem 0.75rem 0;
+    border-radius: 999px;
+    padding-inline: 1.25rem 0.6rem;
   }
-  #app .tabbar button {
-    border-radius: 1.2rem;
+  #app .content > .bar:not(.context) .buttons button {
+    border-radius: 999px;
   }
-}
+  @media (max-width: 40rem) {
+    #app .content > .bar:not(.context) {
+      margin: 0.4rem 0.4rem 0;
+      border-radius: 1.25rem;
+      padding: 0.4rem 0.35rem 0.4rem 0.75rem;
+    }
+  }
 
-/* Forced colours: the system paints surfaces; drop the blur and the backdrop. */
-@media (forced-colors: active) {
-  body {
-    background: Canvas;
+  /* Segmented controls: a glass track with pill segments. */
+  #app .segmented {
+    background: var(--glass-2);
+    border-radius: 999px;
   }
-  :root {
-    --glass: var(--surface);
-    --glass-2: var(--surface-2);
-    --glass-blur: none;
+  #app .segmented button {
+    border-radius: 999px;
   }
-}
 
-@media (prefers-reduced-transparency: reduce) {
-  body {
-    background: var(--bg);
+  /* Phones: the tab bar floats above the bottom edge. */
+  @media (max-width: 40rem) {
+    #app .tabbar {
+      inset: auto 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+      padding: 0.3rem;
+      border-radius: 1.5rem;
+    }
+    #app .tabbar button {
+      border-radius: 1.2rem;
+    }
+  }
+
+  /* Forced colours: the system paints surfaces; drop the blur and the backdrop. */
+  @media (forced-colors: active) {
+    body {
+      background: Canvas;
+    }
+    :root {
+      --glass: var(--surface);
+      --glass-2: var(--surface-2);
+      --glass-blur: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    body {
+      background: var(--bg);
+    }
   }
 }

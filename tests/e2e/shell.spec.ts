@@ -246,10 +246,10 @@ test('on phones a tab bar shows the main views and the menu holds the others', a
     'aria-current',
   );
 
-  // Fixed at the bottom, also after scrolling, and nothing scrolls sideways.
+  // Floats 0.5rem above the bottom, also after scrolling, and nothing scrolls sideways (#531).
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const box = (await tabbar.boundingBox())!;
-  expect(Math.round(box.y + box.height)).toBe(844);
+  expect(Math.round(box.y + box.height)).toBe(836);
   // The end of the view stays above the tab bar.
   const end = (await page
     .getByRole('tabpanel', { name: 'Meetings & cadence' })
