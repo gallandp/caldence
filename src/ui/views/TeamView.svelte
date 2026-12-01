@@ -781,7 +781,7 @@
             </ListEditor>
           </div>
           <div class="card">
-            <RoleList />
+            <RoleList sprint={team?.cadence.kind === 'sprint'} />
           </div>
         </div>
       {/if}
