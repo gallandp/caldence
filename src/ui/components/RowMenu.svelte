@@ -56,7 +56,6 @@
     /></svg
   ></button
 >
-<!-- svelte-ignore a11y_interactive_supports_focus -->
 <div
   class="menu"
   id="{uid}-menu"
