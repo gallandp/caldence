@@ -30,6 +30,8 @@ export const LIMITS = {
   lineUnits: 200,
   /** Number of line levels a file may define (#408); the tree is at most that deep. */
   lineLevels: 8,
+  /** Product levels incl. the team level (#541). */
+  productLevels: 8,
   skillFamilies: 100,
   skills: 500,
   companies: 20,

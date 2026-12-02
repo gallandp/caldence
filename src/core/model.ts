@@ -1,3 +1,4 @@
+import { areaSubtree, teamsBelow } from './productLevels';
 import { randomId } from './id';
 import { addDays, type ISODate, type Time } from './date';
 import type { LevelNames } from './levels';
@@ -37,6 +38,21 @@ export interface Settings {
    * and team (`DEFAULT_LINE_LEVELS`), named by `lineLevelNames` or the language.
    */
   lineLevels?: LineLevel[];
+  /**
+   * The product organisation's own levels, top-down below the organisation (#541). The last one is
+   * always `team` (the products); all above are area levels. Without it area and team, named by
+   * `levelNames`.
+   */
+  productLevels?: ProductLevel[];
+}
+
+/**
+ * A level of the product organisation (#541). The built-in ids `area` and `team` take their word
+ * from `levelNames` or the language while `name` is empty; other levels always have a name.
+ */
+export interface ProductLevel {
+  id: string;
+  name?: string;
 }
 
 /**
@@ -290,7 +306,12 @@ export interface ContextOverride {
 export interface Area {
   id: string;
   name: string;
+  /** The teams directly in this area; teams of areas below it are not repeated here. */
   teamIds: string[];
+  /** The area this one sits in (#541); missing for a top area. */
+  parentId?: string;
+  /** The product level of the area (#541); missing means the lowest area level. */
+  level?: string;
   /** Optional reference cadence, e.g. a planning interval of 10 weeks. */
   cadence?: Cadence;
   /** People with a role at area level, e.g. head of area. */
@@ -385,7 +406,11 @@ export function lineRootName(ws: Workspace, fallback: string): string {
  * then the line root, the line world and the matrix can be chosen.
  */
 export function hasLine(ws: Workspace): boolean {
-  return (ws.lineUnits?.length ?? 0) > 0 || ws.people.some((p) => p.lineUnitId === ORG_UNIT);
+  return (
+    (ws.lineUnits?.length ?? 0) > 0 ||
+    !!ws.lineName?.trim() ||
+    ws.people.some((p) => p.lineUnitId === ORG_UNIT)
+  );
 }
 
 /** Line units by id, with the line's root for the people who sit directly there. */
@@ -508,7 +533,9 @@ export function unitTeamIds(ws: Workspace, unitId: string): string[] {
           t.events.some((e) => e.participants.some((p) => p.personId && people.has(p.personId))),
       )
       .map((t) => t.id);
-  return ws.areas.find((a) => a.id === unitId)?.teamIds ?? [unitId];
+  // An area stands for every team below it, its nested areas' teams too (#541).
+  const area = ws.areas.find((a) => a.id === unitId);
+  return area ? teamsBelow(ws, area) : [unitId];
 }
 
 /**
@@ -521,7 +548,7 @@ export function unitLoadIds(ws: Workspace, unitId: string): string[] {
   if (selectedLineUnit(unitId) !== undefined)
     return [...unitTeamIds(ws, unitId), ...areasInScope(ws, { teamId: unitId }).map((a) => a.id)];
   const area = ws.areas.find((a) => a.id === unitId);
-  return area ? [...area.teamIds, area.id] : [unitId];
+  return area ? [...teamsBelow(ws, area), ...areaSubtree(ws, area).map((a) => a.id)] : [unitId];
 }
 
 /** The area a team belongs to, if any. */
@@ -586,12 +613,15 @@ export function holders(ws: Workspace, unitId: string, p: Participant): string[]
   const own = area ?? ws.teams.find((t) => t.id === unitId);
   const lists = [own?.members ?? []];
   const teamIds: string[] = [];
-  if (area && p.fromTeams)
+  if (area && p.fromTeams) {
+    // "From every team" means every team below the area, nested areas included (#541).
+    const below = new Set(teamsBelow(ws, area));
     for (const t of ws.teams)
-      if (area.teamIds.includes(t.id)) {
+      if (below.has(t.id)) {
         lists.push(t.members);
         teamIds.push(t.id);
       }
+  }
   const links = area?.roleLinks;
   const known = roleHolderCache.get(lists[0]!)?.get(`${unitKey}\u0000${p.roleId}`);
   if (
@@ -675,7 +705,7 @@ export function participantRoles(ws: Workspace, unitId: string, p: Participant):
   if (!p.fromTeams) return [p.roleId];
   const area = ws.areas.find((a) => a.id === unitId);
   const linked = (area?.roleLinks ?? []).flatMap((l) =>
-    l.roleId === p.roleId && area!.teamIds.includes(l.teamId) ? [l.teamRoleId] : [],
+    l.roleId === p.roleId && teamsBelow(ws, area!).includes(l.teamId) ? [l.teamRoleId] : [],
   );
   return [...new Set([p.roleId, ...linked])];
 }
@@ -700,12 +730,13 @@ export function roleAttendees(
       ? (own?.members ?? []).flatMap((m) => (m.roleId === roleId ? [m.personId] : []))
       : [],
   );
-  if (area && p.fromTeams)
+  if (area && p.fromTeams) {
+    const below = new Set(teamsBelow(ws, area));
     for (const t of ws.teams) {
-      if (!area.teamIds.includes(t.id) || !teamRolesFor(area, t.id, p.roleId).includes(roleId))
-        continue;
+      if (!below.has(t.id) || !teamRolesFor(area, t.id, p.roleId).includes(roleId)) continue;
       for (const m of t.members) if (m.roleId === roleId) ids.add(m.personId);
     }
+  }
   const named = namedPeople(event);
   return [...ids].filter((id) => !named.has(id));
 }
@@ -742,7 +773,7 @@ export function missingRoles(
   for (const p of event.participants) {
     if (p.personId !== undefined || !p.fromTeams) continue;
     for (const t of ws.teams) {
-      if (!area.teamIds.includes(t.id)) continue;
+      if (!teamsBelow(ws, area).includes(t.id)) continue;
       const roles = teamRolesFor(area, t.id, p.roleId);
       if (!t.members.some((m) => roles.includes(m.roleId)))
         out.push({ teamId: t.id, roleId: p.roleId });
@@ -762,6 +793,9 @@ export function areasInScope(
 ): Team[] {
   const { personId, teamId } = filter;
   const people = personId ? undefined : selectionPeople(ws, teamId);
+  // A selected area brings itself and the areas below it (#541).
+  const selected = ws.areas.find((a) => a.id === teamId);
+  const below = selected ? new Set(areaSubtree(ws, selected).map((a) => a.id)) : undefined;
   return ws.areas
     .filter((a) =>
       personId
@@ -769,7 +803,7 @@ export function areasInScope(
         : people
           ? a.members.some((m) => people.has(m.personId)) ||
             a.events.some((e) => eventAttendees(ws, a.id, e).some((id) => people.has(id)))
-          : teamId === undefined || teamId === ORG_UNIT || a.id === teamId,
+          : teamId === undefined || teamId === ORG_UNIT || (below?.has(a.id) ?? false),
     )
     .map(areaAsTeam);
 }

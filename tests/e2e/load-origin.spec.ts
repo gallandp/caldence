@@ -99,3 +99,31 @@ test.describe('on a phone', () => {
     );
   });
 });
+
+test.describe('opened person card on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('an opened team fits inside the card at 390 px (#522)', async ({ page }) => {
+    const panel = await openLoad(page);
+    const people = panel.getByRole('table', { name: 'People' });
+    const alex = people.getByRole('button', { name: 'Alex', exact: true });
+    await alex.click();
+    const detail = page.locator(`#${await alex.getAttribute('aria-controls')}`);
+    const alpha = detail.locator('details').filter({ hasText: 'Team Alpha' });
+    await alpha.locator('summary').click();
+    const inner = detail.locator('.detail-in');
+    const box = (await inner.boundingBox())!;
+    // Every meeting line, its hours included, ends inside the visible card.
+    for (const li of await alpha.locator('.meetings li').all()) {
+      const b = (await li.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+    }
+    for (const n of await alpha.locator('.meetings .num').all()) {
+      const b = (await n.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+});

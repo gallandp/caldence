@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyWorkspace, ORG_UNIT } from '../../src/core/model';
+import { emptyWorkspace, hasLine, ORG_UNIT } from '../../src/core/model';
 import { setupLine, setupStructure, splitNames } from '../../src/core/setup';
 import { builtinTemplate } from '../../src/data/templates';
 
@@ -135,7 +135,25 @@ describe('setupLine', () => {
     expect(show).toBe(out.lineUnits![0]!.id);
   });
 
-  it('needs at least one line team', () => {
-    expect(setupLine(emptyWorkspace(today), { group: 'Engineering', teams: [''] }).ok).toBe(false);
+  it('needs a line name, group or line team', () => {
+    expect(setupLine(emptyWorkspace(today), { lineName: ' ', teams: [''] }).ok).toBe(false);
+  });
+
+  it('creates a line from its name alone and shows the root (#567)', () => {
+    const r = setupLine(emptyWorkspace(today), { lineName: 'Nordlicht Gruppe', teams: [] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const [out, show] = r.value;
+    expect(out.lineName).toBe('Nordlicht Gruppe');
+    expect(out.lineUnits ?? []).toEqual([]);
+    expect(show).toBe(ORG_UNIT);
+    expect(hasLine(out)).toBe(true);
+  });
+
+  it('creates only the group when no line teams are given', () => {
+    const r = setupLine(emptyWorkspace(today), { group: 'Engineering', teams: [] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value[0].lineUnits!.map((u) => u.name)).toEqual(['Engineering']);
   });
 });

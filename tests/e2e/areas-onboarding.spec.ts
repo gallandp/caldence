@@ -235,7 +235,9 @@ test('the other help topics describe areas and name controls that exist (#193)',
     exchange.getByRole('button', { name: en('exchange.zip.button.team'), exact: true }),
   ).toBeVisible();
   await showView(page, 'Settings');
-  await expect(panel(page, 'Settings').getByText(en('settings.levels.choice'))).toBeVisible();
+  await expect(
+    panel(page, 'Settings').getByText(en('settings.levels.choice'), { exact: true }),
+  ).toBeVisible();
 });
 
 for (const scheme of ['light', 'dark'] as const) {

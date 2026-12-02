@@ -100,7 +100,9 @@ test('the two worlds each keep their own units, pages and selection (#393, #394,
     'aria-selected',
     'true',
   );
-  await expect(panel(page, 'Staff').locator('.eyebrow .world.line')).toHaveText('Line');
+  // The level already says "Line", so the world tag is not repeated beside it.
+  await expect(panel(page, 'Staff').locator('.eyebrow .eyebrow-text')).toContainText('Line');
+  await expect(panel(page, 'Staff').locator('.eyebrow .world')).toHaveCount(0);
 
   // Arrow keys move between the two worlds.
   await worlds.getByRole('radio', { name: 'Line' }).focus();
