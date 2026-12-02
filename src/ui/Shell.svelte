@@ -1498,7 +1498,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin: 0.25rem 0 0.5rem;
+    margin: 0 0 0.375rem;
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 0.875rem;
