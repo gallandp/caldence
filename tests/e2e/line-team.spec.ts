@@ -328,7 +328,8 @@ test('line units and skills are managed in place', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Add line unit' });
   await dialog.getByLabel('Name of the line unit').fill('Orvalis Markt');
   await dialog.getByLabel('Belongs to').selectOption({ label: 'Orvalis' });
-  await dialog.getByLabel('Line manager').selectOption({ label: 'Ruth' });
+  await dialog.getByLabel('Line manager').fill('Ruth');
+  await expect(dialog.getByText('Pick someone from the staff')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Markt');
 
@@ -620,4 +621,20 @@ test('with a line the product pool shows people read-only with their line unit (
     'aria-selected',
     'true',
   );
+});
+
+test('a new line manager is typed in and joins the line unit (#578)', async ({ page }) => {
+  await openWorkspaceFile(page, lineWorkspace(), 'line.caldence.json');
+  await toWorld(page, 'Line');
+  await page.getByRole('button', { name: 'Team actions' }).click();
+  await page.locator('.switcher').getByRole('button', { name: 'Add line unit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add line unit' });
+  await dialog.getByLabel('Name of the line unit').fill('Orvalis Werk');
+  await dialog.getByLabel('Line manager').fill('Mira Holt');
+  await expect(dialog.getByText('Mira Holt will be added as a new person.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Werk');
+
+  await showView(page, 'Staff');
+  await expect(panel(page, 'Staff').locator('tbody tr')).toContainText(['Mira Holt']);
 });

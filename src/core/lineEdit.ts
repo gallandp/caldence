@@ -1,4 +1,4 @@
-import { newId } from './edit';
+import { addItem, newId } from './edit';
 import { removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
@@ -35,6 +35,31 @@ export function addLineUnit(
   const unit: LineUnit = { id, name: n.value, ...(parentId ? { parentId } : {}) };
   out.lineUnits = [...(out.lineUnits ?? []), unit];
   return checked(out, [out, id]);
+}
+
+/**
+ * The person named as a unit's manager (#578): someone already in the file with that name
+ * (ignoring case and extra spaces) is reused, otherwise a new person joins `unitId`. Blank → no
+ * one. `currentId` keeps today's manager while their name stays, even if someone shares it.
+ */
+export function managerByName(
+  ws: Workspace,
+  name: string,
+  unitId: string,
+  currentId?: string,
+): [Workspace, string | undefined] {
+  const key = personKey(name);
+  if (key === '') return [ws, undefined];
+  const known =
+    ws.people.find((p) => p.id === currentId && personKey(p.name) === key) ??
+    ws.people.find((p) => personKey(p.name) === key);
+  const clean = name.trim().replace(/\s+/g, ' ');
+  return known ? [ws, known.id] : addItem(ws, 'people', { name: clean, lineUnitId: unitId });
+}
+
+/** A person's name for matching: case and extra spaces do not count. */
+export function personKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 /** Changes a line unit; `null` clears a field (top level, no manager, no skill family). */
