@@ -25,9 +25,10 @@ describe('managerByName (#578)', () => {
 
   it('keeps the current manager when someone else has the same name', () => {
     const ws = base();
-    const [a, b] = ws.people;
-    b!.name = a!.name;
-    expect(managerByName(ws, a!.name, 'x', b!.id)[1]).toBe(b!.id);
+    const a = ws.people[0]!;
+    ws.people.push({ id: 'p-twin', name: a.name });
+    expect(managerByName(ws, a.name, 'x', 'p-twin')[1]).toBe('p-twin');
+    expect(managerByName(ws, a.name, 'x')[1]).toBe(a.id);
   });
 
   it('returns no one for a blank name', () => {
