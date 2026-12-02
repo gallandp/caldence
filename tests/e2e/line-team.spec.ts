@@ -194,6 +194,44 @@ test('a line team shows its staff, and a person opens with figures and line fiel
   await expect(overview.locator('.tile').nth(1)).toContainText('3.3 FTE');
 });
 
+test('a person is renamed and deleted in Line › Staff, with undo (#597)', async ({ page }) => {
+  await openWorkspaceFile(page, lineWorkspace(), 'line.caldence.json');
+  await pickLine(page, 'Orvalis Ware');
+  await showView(page, 'Staff');
+  const view = panel(page, 'Staff');
+  const rows = view.locator('tbody tr:not(.detail)');
+  await expect(rows).toHaveCount(4);
+
+  await view.getByRole('button', { name: 'Details of Sam' }).click();
+  const detail = view.locator('tr.detail');
+  const name = detail.getByLabel('Name', { exact: true });
+
+  // An empty name is rejected; a padded one is trimmed and keeps the person.
+  await name.fill('  ');
+  await name.press('Enter');
+  await expect(detail.getByRole('alert')).toHaveText('Enter a name.');
+  await name.fill('  Samira Quell ');
+  await name.press('Enter');
+  await expect(rows.filter({ hasText: 'Samira Quell' })).toHaveCount(1);
+  await expect(detail).toContainText('Team Alpha');
+  await name.blur();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows.filter({ hasText: 'Samira Quell' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Sam' })).toHaveCount(1);
+
+  // Delete asks first, naming the person and the membership it removes.
+  await detail.getByRole('button', { name: 'Delete person' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Delete Sam?');
+  await expect(dialog).toContainText('Deleting the person removes');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: 'Sam' })).toHaveCount(0);
+  await expect(page.locator('[data-add-person]')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveCount(4);
+});
+
 test('a specialist group shows its line tree at every depth and opens a unit (#390)', async ({
   page,
 }) => {

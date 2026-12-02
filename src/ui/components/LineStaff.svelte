@@ -154,7 +154,7 @@
         .join(' ')}
     </p>
     <div class="actions">
-      <button type="button" bind:this={addButton} onclick={() => adder?.show()}
+      <button type="button" data-add-person bind:this={addButton} onclick={() => adder?.show()}
         >{$t('line.person.add')}</button
       >
       <button
