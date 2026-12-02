@@ -18,6 +18,7 @@
   import ConfirmDialog, { type Choice } from './ConfirmDialog.svelte';
   import FieldError from './FieldError.svelte';
   import AssignDialog from './AssignDialog.svelte';
+  import PeriodDialog from './PeriodDialog.svelte';
   import ImpactTag from './ImpactTag.svelte';
   import { presenting } from '../state/present';
 
@@ -202,6 +203,43 @@
   $effect(() => {
     if ($presenting) untrack(() => (staffingId = null));
   });
+  // ---------- the period of an existing assignment (#581) ----------
+
+  let periodFor = $state<{ id: string; demandId: string } | null>(null);
+  /** Read from the workspace each time: an undo can remove the assignment meanwhile. */
+  const editingPeriod = $derived.by(() => {
+    const a = ws.assignments?.find((x) => x.id === periodFor?.id);
+    const d = team.demands?.find((x) => x.id === periodFor?.demandId);
+    return a && d ? { a, d } : null;
+  });
+  $effect(() => {
+    if ($presenting) untrack(() => (periodFor = null));
+  });
+  let periodDone = $state.raw<{ text: string; after: unknown } | null>(null);
+  let periodUndone = $state(false);
+  let periodUndo: HTMLButtonElement | undefined = $state();
+  function closePeriod(saved: boolean) {
+    const a = editingPeriod?.a;
+    periodFor = null;
+    if (saved && a) {
+      periodUndone = false;
+      periodDone = {
+        text: $t('assign.editPeriod.done', {
+          name: personName(a.personId),
+          period: formatPeriod($locale, a),
+        }),
+        after: $workspace,
+      };
+      void tick().then(() => periodUndo?.focus());
+    } else if (a) void focusSoon(`[data-who="${CSS.escape(a.personId)}"] [data-edit-period]`);
+  }
+  function undoPeriod() {
+    if (!periodDone || $workspace !== periodDone.after) return;
+    workspace.undo();
+    periodDone = null;
+    periodUndone = true;
+  }
+
   function closeStaffing() {
     const id = staffingId;
     staffingId = null;
@@ -382,6 +420,10 @@
                 {:else}
                   <ul class="people">
                     {#each row.who as w (w.personId)}
+                      {@const a = ws.assignments?.find(
+                        (x) =>
+                          x.teamId === team.id && x.demandId === d.id && x.personId === w.personId,
+                      )}
                       <li data-who={w.personId}>
                         {$t('demand.person', { name: personName(w.personId), n: fte(w.fte) })}
                         <ImpactTag
@@ -391,6 +433,22 @@
                           roleId={d.roleId}
                           short
                         />
+                        {#if w.from !== undefined || w.to !== undefined}
+                          <small data-who-period>{formatPeriod($locale, w)}</small>
+                        {/if}
+                        {#if a}
+                          <button
+                            type="button"
+                            class="link"
+                            data-edit-period
+                            data-no-present
+                            aria-label={$t('assign.editPeriod.for', {
+                              name: personName(w.personId),
+                            })}
+                            onclick={() => (periodFor = { id: a.id, demandId: d.id })}
+                            >{$t('assign.editPeriod')}</button
+                          >
+                        {/if}
                       </li>
                     {/each}
                   </ul>
@@ -565,6 +623,33 @@
   {/if}
 </section>
 
+{#if editingPeriod && !$presenting}
+  <PeriodDialog
+    assignment={editingPeriod.a}
+    demand={editingPeriod.d}
+    name={personName(editingPeriod.a.personId)}
+    onclose={() => closePeriod(false)}
+    onsaved={() => closePeriod(true)}
+  />
+{/if}
+
+<div
+  class="toast"
+  class:show={(periodDone !== null && $workspace === periodDone.after) || periodUndone}
+  data-no-present
+>
+  <span role="status"
+    >{periodDone && $workspace === periodDone.after
+      ? periodDone.text
+      : periodUndone
+        ? $t('assign.editPeriod.undone')
+        : ''}</span
+  >
+  {#if periodDone && $workspace === periodDone.after}
+    <button type="button" bind:this={periodUndo} onclick={undoPeriod}>{$t('board.undo')}</button>
+  {/if}
+</div>
+
 {#if staffing && !$presenting}
   <AssignDialog {team} demand={staffing} onclose={closeStaffing} />
 {/if}
@@ -585,6 +670,44 @@
 />
 
 <style>
+  .toast:not(.show) {
+    display: none;
+  }
+  .toast {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    z-index: 20;
+    width: fit-content;
+    max-width: calc(100vw - 2rem);
+    margin-inline: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding: 0.6rem 0.75rem 0.6rem 1rem;
+    border-radius: var(--radius-lg);
+    background: var(--text);
+    color: var(--bg);
+    box-shadow: var(--shadow-lg);
+  }
+  :global(#app) .toast button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--bg);
+    font-weight: 700;
+    text-decoration: underline;
+    box-shadow: none;
+  }
+  :global(#app) .people .link {
+    min-height: 2.75rem;
+    padding: 0 0.4rem;
+    border: 0;
+    background: transparent;
+    color: var(--accent, var(--text));
+    text-decoration: underline;
+    box-shadow: none;
+  }
   .head {
     display: flex;
     flex-wrap: wrap;

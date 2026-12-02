@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/valid-workspace.json';
 import type { Workspace } from '../../src/core/model';
 import { addDemand, openOver, updateDemand } from '../../src/core/demand';
-import { assign, freeFte } from '../../src/core/line';
+import { assign, freeFte, setAssignmentPeriod } from '../../src/core/line';
 import { clamp, ended } from '../../src/core/period';
 import { openDemands } from '../../src/core/staffing';
 import { productStaffing } from '../../src/core/staffingMap';
@@ -58,6 +58,22 @@ describe('demand periods (#563)', () => {
     expect(freeFte(w, 'anna', { from: '2027-01-04', to: '2027-01-31' })).toBe(1);
     expect(freeFte(w, 'anna', { from: '2027-01-04', to: '2027-12-31' })).toBe(0);
     expect(freeFte(w, 'anna', { from: '2027-07-01' })).toBe(1);
+  });
+
+  it('changes the period of an existing assignment (#581)', () => {
+    const w = ok(assign(ws(), { personId: 'anna', teamId: 'lumen', demandId: 'd1', fte: 1 }))[0];
+    const later = ok(setAssignmentPeriod(w, 'as1', { from: '2027-05-01', to: '2027-05-31' }));
+    expect(later.assignments![0]).toMatchObject({ from: '2027-05-01', to: '2027-05-31' });
+    expect(freeFte(later, 'anna', { from: '2027-03-01', to: '2027-03-31' })).toBe(1);
+    expect(w.assignments![0]!.from).toBe('2027-03-01');
+    // Empty ends take the demand's dates.
+    expect(ok(setAssignmentPeriod(later, 'as1', {})).assignments![0]).toMatchObject({
+      from: '2027-03-01',
+      to: '2027-06-30',
+    });
+    expect(setAssignmentPeriod(w, 'as1', { from: '2027-05-01', to: '2027-04-01' }).ok).toBe(false);
+    expect(setAssignmentPeriod(w, 'as1', { from: '2027-02-01' }).ok).toBe(false);
+    expect(setAssignmentPeriod(w, 'nope', {}).ok).toBe(false);
   });
 
   it('moves assignments that follow the demand when its period changes', () => {

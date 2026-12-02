@@ -2029,5 +2029,11 @@
   "line.timeline.person": "Person {n}",
   "line.timeline.list": "Show as list",
   "line.timeline.empty": "Nobody belongs here yet.",
-  "assign.period": "Period of the assignment (empty: as the demand)"
+  "assign.period": "Period of the assignment (empty: as the demand)",
+  "assign.editPeriod": "Period …",
+  "assign.editPeriod.for": "Change the period of {name}",
+  "assign.editPeriod.title": "Period of {name}",
+  "assign.editPeriod.done": "Period of {name} changed: {period}.",
+  "assign.editPeriod.undone": "Period change undone.",
+  "assign.demandPeriod": "Demand {period}"
 }

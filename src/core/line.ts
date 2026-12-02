@@ -84,6 +84,27 @@ export function assign(ws: Workspace, data: Omit<Assignment, 'id'>): Result<[Wor
 }
 
 /**
+ * Changes an assignment's period (#581); missing ends take the demand's dates. Refused when the
+ * end is before the start or the period leaves the demand's (via `validate`).
+ */
+export function setAssignmentPeriod(
+  ws: Workspace,
+  assignmentId: string,
+  period: Period,
+): Result<Workspace> {
+  const out = structuredClone(ws);
+  const i = out.assignments?.findIndex((x) => x.id === assignmentId) ?? -1;
+  const a = out.assignments?.[i];
+  const demand = out.teams
+    .find((t) => t.id === a?.teamId)
+    ?.demands?.find((d) => d.id === a?.demandId);
+  if (!a || !demand) return fail(`assignments.${i}`, 'error.ref.unknown');
+  setPeriod(a, { from: period.from ?? demand.from, to: period.to ?? demand.to });
+  const v = validate(out);
+  return v.ok ? { ok: true, value: out } : v;
+}
+
+/**
  * Ends an assignment: the person leaves the demand's role in the team, and with their last role
  * there also their hours.
  */
