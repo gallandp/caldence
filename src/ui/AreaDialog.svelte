@@ -86,7 +86,14 @@
    */
   const mapping = $derived(
     area
-      ? chosen.flatMap((teamId) => {
+      ? [
+          ...chosen,
+          // Teams of the areas inside it (#584) can be linked too.
+          ...areaSubtree($workspace, area)
+            .slice(1)
+            .flatMap((a) => a.teamIds)
+            .filter((id) => !chosen.includes(id)),
+        ].flatMap((teamId) => {
           const team = teams.find((x) => x.id === teamId);
           const options = teamRoleIds($workspace, teamId);
           const roles = unmatchedRoles($workspace, area!, teamId);

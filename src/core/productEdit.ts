@@ -1,4 +1,4 @@
-import { newId } from './edit';
+import { dropStaleLinks, newId } from './edit';
 import type { ProductLevel, Workspace } from './model';
 import {
   areaLevel,
@@ -67,5 +67,7 @@ export function setAreaParent(
   if (parentId === undefined) delete a.parentId;
   else a.parentId = parentId;
   if (level !== undefined) a.level = level;
+  // Links of the areas the area left to its teams go (#584).
+  dropStaleLinks(out);
   return checked(out, out);
 }
