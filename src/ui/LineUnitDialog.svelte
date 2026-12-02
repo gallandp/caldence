@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { addLineUnit, updateLineUnit } from '../core/lineEdit';
+  import { addLineUnit, managerByName, updateLineUnit } from '../core/lineEdit';
   import {
     groupLineLevel,
     isCompanyLevel,
@@ -48,7 +48,8 @@
       : -1;
     return $levels.lineLevels.filter((l, i) => l.company || i >= from || l.id === shownKind);
   });
-  let managerId = $state('');
+  /** The manager by name (#578): an existing person, or a new one created on save. */
+  let managerName = $state('');
   let familyId = $state('');
   let error = $state('');
   let general = $state('');
@@ -67,6 +68,10 @@
     [...$workspace.people].sort((a, b) => a.name.localeCompare(b.name, $workspace.settings.locale)),
   );
   const families = $derived($workspace.skillFamilies ?? []);
+  const newManager = $derived(
+    managerName.trim() !== '' &&
+      !people.some((p) => p.name.trim().toLowerCase() === managerName.trim().toLowerCase()),
+  );
 
   /** Opens the dialog for `of`, or to add a unit below `under`. */
   export async function show(of?: LineUnit, under?: string) {
@@ -79,7 +84,7 @@
     // user picks another one, so a unit without a stored level can still get units below it.
     kind = of ? lineKind($workspace, of.id) : lowestLineLevel($workspace.settings);
     shownKind = kind;
-    managerId = of?.managerPersonId ?? '';
+    managerName = $workspace.people.find((p) => p.id === of?.managerPersonId)?.name ?? '';
     familyId =
       of?.skillFamilyId ??
       $workspace.lineUnits?.find((u) => u.id === (of?.parentId ?? under))?.skillFamilyId ??
@@ -102,17 +107,24 @@
       ...(chosenKind !== undefined ? { kind: chosenKind } : {}),
       // A company always sits at the top (#399).
       parentId: (company ? '' : parentId) || null,
-      managerPersonId: managerId || null,
       skillFamilyId: familyId || null,
     };
     let newId: string | undefined;
     const result = workspace.apply((ws) => {
-      if (target) return updateLineUnit(ws, target.id, { name, ...patch });
+      if (target) {
+        const [withManager, managerPersonId] = managerByName(ws, managerName, target.id);
+        return updateLineUnit(withManager, target.id, {
+          name,
+          ...patch,
+          managerPersonId: managerPersonId ?? null,
+        });
+      }
       const added = addLineUnit(ws, name, (company ? '' : parentId) || undefined);
       if (!added.ok) return added;
-      const [next, id] = added.value;
+      const [withUnit, id] = added.value;
       newId = id;
-      const done = updateLineUnit(next, id, patch);
+      const [next, managerPersonId] = managerByName(withUnit, managerName, id);
+      const done = updateLineUnit(next, id, { ...patch, managerPersonId: managerPersonId ?? null });
       return done.ok ? { ok: true, value: [done.value, id] as [typeof next, string] } : done;
     });
     if (!result.ok) {
@@ -179,12 +191,23 @@
     </div>
     <div class="field">
       <label for="{uid}-manager">{$t('line.unit.manager')}</label>
-      <select id="{uid}-manager" bind:value={managerId}>
-        <option value="">{$t('line.unit.noManager')}</option>
-        {#each people as p (p.id)}
-          <option value={p.id}>{p.name}</option>
-        {/each}
-      </select>
+      <input
+        id="{uid}-manager"
+        type="text"
+        list="{uid}-people"
+        autocomplete="off"
+        placeholder={$t('line.unit.manager.placeholder')}
+        bind:value={managerName}
+        aria-describedby="{uid}-manager-hint"
+      />
+      <datalist id="{uid}-people">
+        {#each people as p (p.id)}<option value={p.name}></option>{/each}
+      </datalist>
+      <p class="hint" id="{uid}-manager-hint" aria-live="polite">
+        {newManager
+          ? $t('line.unit.manager.new', { name: managerName.trim() })
+          : $t('line.unit.manager.hint')}
+      </p>
     </div>
     <div class="field">
       <label for="{uid}-family">{$t('line.unit.family')}</label>

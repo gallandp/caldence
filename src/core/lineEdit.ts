@@ -1,4 +1,4 @@
-import { newId } from './edit';
+import { addItem, newId } from './edit';
 import { removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
@@ -35,6 +35,21 @@ export function addLineUnit(
   const unit: LineUnit = { id, name: n.value, ...(parentId ? { parentId } : {}) };
   out.lineUnits = [...(out.lineUnits ?? []), unit];
   return checked(out, [out, id]);
+}
+
+/**
+ * The person named as a unit's manager (#578): someone already in the file with that name
+ * (ignoring case and spaces) is reused, otherwise a new person joins `unitId`. Blank → no one.
+ */
+export function managerByName(
+  ws: Workspace,
+  name: string,
+  unitId: string,
+): [Workspace, string | undefined] {
+  const key = name.trim().toLowerCase();
+  if (key === '') return [ws, undefined];
+  const known = ws.people.find((p) => p.name.trim().toLowerCase() === key);
+  return known ? [ws, known.id] : addItem(ws, 'people', { name: name.trim(), lineUnitId: unitId });
 }
 
 /** Changes a line unit; `null` clears a field (top level, no manager, no skill family). */
