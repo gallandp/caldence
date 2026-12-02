@@ -68,6 +68,11 @@
     if (!parents.some((a) => a.id === parentId)) parentId = '';
   }
   const levelWord = (id: string) => productLevelWord($levelStore, settings, id);
+  /** The chosen level's own word (#585) for `{levelArea}` in the dialog's labels. */
+  const words = $derived.by(() => {
+    const word = levelWord(level);
+    return word === $levelStore.area ? undefined : { levelArea: word, levelAreaLc: word };
+  });
   /** The other area a team is in now, if any. */
   const otherArea = (teamId: string) =>
     $workspace.areas.find((a) => a.id !== area?.id && a.teamIds.includes(teamId));
@@ -180,7 +185,7 @@
     <h2 id="{uid}-title">{area ? $t('area.teams.title', { name: area.name }) : $t('area.add')}</h2>
     {#if !area}
       <div class="field">
-        <label for="{uid}-name">{$t('area.dialog.name')}</label>
+        <label for="{uid}-name">{$t('area.dialog.name', words)}</label>
         <input
           id="{uid}-name"
           type="text"
@@ -190,7 +195,9 @@
           oninput={() => (error = '')}
         />
         {#if error}
-          <p class="field-error" id="{uid}-err">{$t(error, { path: $t('area.dialog.name') })}</p>
+          <p class="field-error" id="{uid}-err">
+            {$t(error, { path: $t('area.dialog.name', words) })}
+          </p>
         {/if}
       </div>
     {/if}
@@ -216,7 +223,7 @@
       </div>
     {/if}
     <fieldset>
-      <legend>{$t('area.dialog.teams')}</legend>
+      <legend>{$t('area.dialog.teams', words)}</legend>
       {#if teams.length === 0}
         <p class="hint">{$t('area.dialog.noTeams')}</p>
       {:else}
@@ -277,7 +284,9 @@
       </fieldset>
     {/if}
     {#if general}
-      <p class="field-error" role="alert">{$t(general, { path: $t('area.dialog.teams') })}</p>
+      <p class="field-error" role="alert">
+        {$t(general, { path: $t('area.dialog.teams', words) })}
+      </p>
     {/if}
     <div class="actions">
       <button type="submit" class="primary"

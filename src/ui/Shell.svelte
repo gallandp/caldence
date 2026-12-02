@@ -45,7 +45,8 @@
   import MatrixView from './views/MatrixView.svelte';
   import WorldSwitch from './components/WorldSwitch.svelte';
   import { lineKind } from '../core/lineStaff';
-  import { lineLevelWord } from '../i18n/levels';
+  import { lineLevelWord, productLevelWord } from '../i18n/levels';
+  import { areaLevel } from '../core/productLevels';
   import { openTopic } from './help/topics';
   import WhatIfBar from './components/WhatIfBar.svelte';
 
@@ -281,6 +282,12 @@
   /** The organisation is selected (#313): Calendar and Load show everything. */
   const activeOrg = $derived($activeTeamId === ORG_UNIT);
   const lineLevel = $derived(activeLine ? lineKind($workspace, activeLine.id) : 'team');
+  /** The selected area's own level word (#585) for `{levelArea}` in view names. */
+  const ownAreaLevel = $derived(activeArea ? areaLevel($workspace.settings, activeArea) : 'area');
+  const areaWords = $derived.by(() => {
+    const word = productLevelWord($levels, $workspace.settings, ownAreaLevel);
+    return word === $levels.area ? undefined : { levelArea: word, levelAreaLc: word };
+  });
   /** With an area selected, the Team entry is the area's page and carries the upper level name. */
   const viewKey = (id: ViewId) =>
     id === 'team' && activeLine
@@ -316,7 +323,11 @@
       : activeOrg
         ? $levels.org
         : activeArea
-          ? $levels.area
+          ? productLevelWord(
+              $levels,
+              $workspace.settings,
+              areaLevel($workspace.settings, activeArea),
+            )
           : $levels.team,
   );
   /**
@@ -833,14 +844,17 @@
             aria-selected={active === id}
             aria-controls={'panel-' + id}
             tabindex={active === id ? 0 : -1}
-            title={$rail && !$presenting ? $t(viewKey(id)) : undefined}
+            title={$rail && !$presenting ? $t(viewKey(id), areaWords) : undefined}
             bind:this={tabs[id]}
             onclick={() => pick(id)}
             onkeydown={onKeydown}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={iconOf(id)} /></svg>
             <span class="tab-label"
-              >{$t(id === 'meetings' && $presenting ? 'view.meetings.short' : viewKey(id))}</span
+              >{$t(
+                id === 'meetings' && $presenting ? 'view.meetings.short' : viewKey(id),
+                areaWords,
+              )}</span
             >
           </button>
         {/each}
@@ -884,7 +898,7 @@
             }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={iconOf(id)} /></svg>
-            {$t(viewKey(id))}
+            {$t(viewKey(id), areaWords)}
           </button>
         {/each}
         <div class="more-group" aria-hidden="true"></div>
@@ -966,7 +980,7 @@
             </p>
           {/if}
           <h2 class:sr-only={id === 'calendar' && blank}>
-            {id === 'team' && scopeName ? scopeName : $t(viewKey(id))}
+            {id === 'team' && scopeName ? scopeName : $t(viewKey(id), areaWords)}
           </h2>
           <svelte:boundary>
             {#if id === 'calendar' && blank}
@@ -1159,7 +1173,7 @@
       onclick={() => select(id)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={iconOf(id)} /></svg>
-      <span>{$t(id === 'meetings' ? 'view.meetings.short' : viewKey(id))}</span>
+      <span>{$t(id === 'meetings' ? 'view.meetings.short' : viewKey(id), areaWords)}</span>
     </button>
   {/each}
 </nav>

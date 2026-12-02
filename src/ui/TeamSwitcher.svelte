@@ -10,7 +10,7 @@
     renameOrganisation,
     updateTeam,
   } from '../core/edit';
-  import { childAreas, teamsBelow } from '../core/productLevels';
+  import { areaLevel, childAreas, teamsBelow } from '../core/productLevels';
   import {
     hasLine,
     areaOf,
@@ -31,7 +31,7 @@
   import { LINE_ICON } from './viewIcons';
   import { initials as nameInitials } from './avatar';
   import { levels, translate as t } from '../i18n';
-  import { lineLevelWord } from '../i18n/levels';
+  import { lineLevelWord, productLevelWord } from '../i18n/levels';
   import AreaDialog from './AreaDialog.svelte';
   import ConfirmDialog, { type Choice } from './components/ConfirmDialog.svelte';
   import { activeTeamId, localToday, workspace } from './state/workspace';
@@ -45,6 +45,12 @@
   /** The selection is a team or an area. */
   const active = $derived(teams.find((x) => x.id === $activeTeamId));
   const activeArea = $derived(areas.find((x) => x.id === $activeTeamId));
+  /** An area's own level word (#585), for texts that use `{levelArea}`. */
+  function areaWord(a: Area): { levelArea: string; levelAreaLc: string } | undefined {
+    const word = productLevelWord($levels, $workspace.settings, areaLevel($workspace.settings, a));
+    return word === $levels.area ? undefined : { levelArea: word, levelAreaLc: word };
+  }
+  const activeWords = $derived(activeArea ? areaWord(activeArea) : undefined);
   /** The organisation (#313): the top entry once there is something to group. */
   const showOrg = $derived(hasOrgLevel($workspace));
   const activeOrg = $derived(showOrg && $activeTeamId === ORG_UNIT);
@@ -105,7 +111,7 @@
         : activeOrg
           ? `${org.name}\n${$t('org.meta', { count: orgCount })}`
           : activeArea
-            ? `${activeArea.name}\n${$t('area.meta', { count: teamCount(activeArea) })}`
+            ? `${activeArea.name}\n${$t('area.meta', { count: teamCount(activeArea), ...areaWord(activeArea) })}`
             : active
               ? `${active.name}\n${activeAreaOf ? `${activeAreaOf.name} · ` : ''}${$t(
                   'team.switcher.meta',
@@ -339,7 +345,7 @@
     >
       <span class="avatar mini area" aria-hidden="true">{@render areaIcon()}</span>
       <span class="opt-name">{area.name}</span>
-      <span class="sr-only">{$t('area.option')}</span>
+      <span class="sr-only">{$t('area.option', areaWord(area))}</span>
       <span class="count"
         ><span aria-hidden="true">{below(area)}</span><span class="sr-only">{teamCount(area)}</span
         ></span
@@ -433,7 +439,7 @@
           {:else if activeOrg}
             {$t('org.meta', { count: orgCount })}
           {:else if activeArea}
-            {$t('area.meta', { count: teamCount(activeArea) })}
+            {$t('area.meta', { count: teamCount(activeArea), ...areaWord(activeArea) })}
           {:else if active}
             {#if activeAreaOf}<b>{activeAreaOf.name}</b>&#32;·&#32;
             {/if}{$t('team.switcher.meta', {
@@ -572,14 +578,14 @@
       {:else if activeArea}
         {@const area = activeArea}
         <button type="button" onclick={() => run(() => openDialog('renameArea'))}
-          >{$t('area.rename')}</button
+          >{$t('area.rename', activeWords)}</button
         >
         <button type="button" onclick={() => run(() => areaDialog?.show(area))}
           >{$t('area.teams')}</button
         >
         <hr />
         <button type="button" class="danger" onclick={() => run(() => (confirming = true))}
-          >{$t('area.delete')}</button
+          >{$t('area.delete', activeWords)}</button
         >
       {:else}
         <button type="button" onclick={() => run(() => openDialog('rename'))}
@@ -629,10 +635,11 @@
               : mode === 'renameLine'
                 ? 'line.rename'
                 : 'area.rename',
+        activeWords,
       )}
     </h2>
     <div class="field">
-      <label for="{uid}-name">{$t(nameLabel)}</label>
+      <label for="{uid}-name">{$t(nameLabel, activeWords)}</label>
       <input
         id="{uid}-name"
         type="text"
@@ -672,14 +679,17 @@
       })
     : activeArea
       ? [
-          $t('area.delete.message'),
+          $t('area.delete.message', activeWords),
           areaLoss.events + areaLoss.people > 0 ? $t('area.delete.goes', areaLoss) : '',
           $t('area.undo'),
         ]
           .filter(Boolean)
           .join(' ')
       : $t('team.delete.message')}
-  confirmLabel={$t(activeLine ? 'line.unit.delete' : activeArea ? 'area.delete' : 'team.delete')}
+  confirmLabel={$t(
+    activeLine ? 'line.unit.delete' : activeArea ? 'area.delete' : 'team.delete',
+    activeWords,
+  )}
   discard={false}
   onchoose={onConfirm}
 />
