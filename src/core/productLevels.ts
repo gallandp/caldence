@@ -78,8 +78,41 @@ export function areaSubtree(ws: Pick<Workspace, 'areas'>, area: Area): Area[] {
  */
 export function teamsBelow(ws: Pick<Workspace, 'areas'>, area: Area): string[] {
   if (!ws.areas.some((a) => a.parentId === area.id)) return area.teamIds;
-  return [...new Set(areaSubtree(ws, area).flatMap((a) => a.teamIds))];
+  // Views ask this thousands of times per update (holders, scopes): kept per area list and
+  // checked against the list's length and each subtree area's parent and team list.
+  let byArea = belowCache.get(ws.areas);
+  if (!byArea) belowCache.set(ws.areas, (byArea = new Map()));
+  const known = byArea.get(area.id);
+  if (
+    known &&
+    known.count === ws.areas.length &&
+    known.deps.every((d, i) => d.teamIds === known.lists[i] && d.parentId === known.parents[i])
+  )
+    return known.ids;
+  const deps = areaSubtree(ws, area);
+  const ids = [...new Set(deps.flatMap((a) => a.teamIds))];
+  byArea.set(area.id, {
+    count: ws.areas.length,
+    deps,
+    lists: deps.map((d) => d.teamIds),
+    parents: deps.map((d) => d.parentId),
+    ids,
+  });
+  return ids;
 }
+const belowCache = new WeakMap<
+  Area[],
+  Map<
+    string,
+    {
+      count: number;
+      deps: Area[];
+      lists: string[][];
+      parents: (string | undefined)[];
+      ids: string[];
+    }
+  >
+>();
 
 /** The areas a team sits in, nearest first: its area and the areas above it. */
 export function teamAreas(ws: Pick<Workspace, 'areas'>, teamId: string): Area[] {
