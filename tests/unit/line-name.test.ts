@@ -19,9 +19,18 @@ describe('line root name', () => {
     expect(r.value.lineName).toBe('Lumora Group');
     expect(r.value.organisation).toEqual({ name: 'Lumora Platforms' });
     expect(lineRootName(r.value, 'Organisation')).toBe('Lumora Group');
-    const cleared = renameLine(r.value, ' ');
+    // With a line unit the line stays without its own name.
+    const unit = { id: 'lu1', name: 'Lumora Core' };
+    const cleared = renameLine({ ...r.value, lineUnits: [unit] }, ' ');
     expect(cleared.ok).toBe(true);
     if (cleared.ok) expect('lineName' in cleared.value).toBe(false);
+  });
+
+  it('keeps the name of a line that has nothing else, so the line stays (#567)', () => {
+    const only = { ...emptyWorkspace('2027-03-17'), lineName: 'Lumora Group' };
+    const r = renameLine(only, ' ');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]?.key).toBe('error.required');
   });
 
   it('survives renaming the organisation', () => {

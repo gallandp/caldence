@@ -1,6 +1,7 @@
 import { mondayOf, type ISODate } from './date';
 import {
   areaAsTeam,
+  hasLine,
   participantKey,
   type Cadence,
   type CalEvent,
@@ -363,12 +364,16 @@ export function renameArea(ws: Workspace, areaId: string, name: string): Result<
   return v.ok ? { ok: true, value: out } : v;
 }
 
-/** Names the line's root (#417); an empty name removes it, so the organisation's name shows again. */
+/**
+ * Names the line's root (#417); an empty name removes it, so the organisation's name shows again.
+ * A line that is nothing but its name (#567) keeps it: without it the line would be gone.
+ */
 export function renameLine(ws: Workspace, name: string): Result<Workspace> {
   const out = structuredClone(ws);
   const text = name.trim();
   if (text === '') delete out.lineName;
   else out.lineName = text;
+  if (hasLine(ws) && !hasLine(out)) return fail('lineName', 'error.required');
   const v = validate(out);
   return v.ok ? { ok: true, value: out } : v;
 }
