@@ -43,7 +43,7 @@ test('an area on its own level is called by that level', async ({ page }) => {
 test('a named area level is used in the tab and the switcher', async ({ page }) => {
   const ws = lineExampleWorkspace('en');
   ws.settings.productLevels = [{ id: 'area', name: 'Tribe' }, { id: 'team' }];
-  const first = ws.areas[0];
+  const first = ws.areas[0]!;
   await useFileFallback(page);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
