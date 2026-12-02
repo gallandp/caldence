@@ -83,6 +83,10 @@
       min-height: 4.875rem;
       padding-block: 0;
     }
+    /* Folded rail: the logo sits 1rem + 1rem below the rail's top edge. */
+    #app .layout.rail .content > .bar:not(.context) {
+      min-height: 4rem;
+    }
   }
   /* More air between the file bar and the page title. */
   #app .content {
