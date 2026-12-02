@@ -76,15 +76,15 @@ describe('leaders of a line unit (#579)', () => {
     const unit = bad.lineUnits!.find((u) => u.id === id)!;
     unit.leaders = [
       { personId: 'nobody', role: 'lead' },
+      { personId: 'p-co', role: 'lead' },
       { personId: 'p-dep', role: 'boss' as 'lead' },
       { personId: 'p-dep', role: 'deputy' },
     ];
     const v = validate(bad);
     expect(v.ok).toBe(false);
     const keys = v.ok ? [] : v.errors.map((e) => e.key);
-    expect(keys).toEqual(
-      expect.arrayContaining(['error.ref.unknown', 'error.type', 'error.id.duplicate']),
-    );
+    expect(keys).toEqual(expect.arrayContaining(['error.type', 'error.id.duplicate']));
+    expect(keys).not.toContain('error.ref.unknown');
   });
 
   it('drops a removed person from the leaders and moves the manager on', () => {
@@ -99,7 +99,51 @@ describe('leaders of a line unit (#579)', () => {
     const out = structuredClone(r.value);
     forgetPerson(out, 'p-co');
     const unit = out.lineUnits!.find((u) => u.id === id)!;
-    expect(unit.leaders).toEqual([{ personId: 'p-dep', role: 'lead' }]);
+    expect(unitLeaders(unit)).toEqual([{ personId: 'p-dep', role: 'lead' }]);
+    expect(unit.leaders).toBeUndefined();
     expect(unit.managerPersonId).toBe('p-dep');
+  });
+
+  it('follows a manager changed by an older build and keeps the others', () => {
+    expect(
+      unitLeaders({
+        id: 'u',
+        name: 'U',
+        managerPersonId: 'p9',
+        leaders: [
+          { personId: 'p1', role: 'lead' },
+          { personId: 'p2', role: 'deputy' },
+        ],
+      }),
+    ).toEqual([
+      { personId: 'p9', role: 'lead' },
+      { personId: 'p1', role: 'lead' },
+      { personId: 'p2', role: 'deputy' },
+    ]);
+  });
+
+  it('changing only the manager keeps the deputies, and a person twice is a lead once', () => {
+    const [ws, id] = twoPeople();
+    const lead = ws.people[0]!.id;
+    const r1 = updateLineUnit(ws, id, {
+      leaders: [
+        { personId: 'p-dep', role: 'deputy' },
+        { personId: lead, role: 'lead' },
+        { personId: 'p-dep', role: 'lead' },
+      ],
+    });
+    if (!r1.ok) throw new Error('update failed');
+    expect(r1.value.lineUnits!.find((u) => u.id === id)!.leaders).toEqual([
+      { personId: 'p-dep', role: 'lead' },
+      { personId: lead, role: 'lead' },
+    ]);
+    const r2 = updateLineUnit(r1.value, id, { managerPersonId: 'p-co' });
+    if (!r2.ok) throw new Error('update failed');
+    const unit = r2.value.lineUnits!.find((u) => u.id === id)!;
+    expect(unit.managerPersonId).toBe('p-co');
+    expect(unit.leaders).toEqual([
+      { personId: 'p-co', role: 'lead' },
+      { personId: lead, role: 'lead' },
+    ]);
   });
 });

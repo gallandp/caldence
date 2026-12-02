@@ -7,13 +7,16 @@ export function leadersText(ws: Workspace, unit: LineUnit, t: Translate): string
   const names = (role: 'lead' | 'deputy') =>
     unitLeaders(unit)
       .filter((l) => l.role === role)
-      .flatMap((l) => ws.people.find((p) => p.id === l.personId)?.name ?? [])
-      .join(', ');
+      .flatMap((l) => ws.people.find((p) => p.id === l.personId)?.name ?? []);
   const leads = names('lead');
   const deputies = names('deputy');
   return [
-    leads ? t('line.tile.manager', { name: leads }) : '',
-    deputies ? t('line.tile.deputies', { names: deputies }) : '',
+    leads.length > 0 ? t('line.tile.manager', { name: leads.join(', ') }) : '',
+    deputies.length > 0
+      ? t(deputies.length === 1 ? 'line.tile.deputies.one' : 'line.tile.deputies.other', {
+          names: deputies.join(', '),
+        })
+      : '',
   ]
     .filter(Boolean)
     .join(' · ');

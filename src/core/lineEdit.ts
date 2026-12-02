@@ -4,6 +4,7 @@ import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
 import {
   setUnitLeaders,
+  unitLeaders,
   type LineKind,
   type LineLeader,
   type LineLevel,
@@ -94,14 +95,24 @@ export function updateLineUnit(
     if (!n.ok) return n;
     unit.name = n.value;
   }
-  for (const key of ['parentId', 'managerPersonId', 'skillFamilyId', 'kind'] as const) {
+  for (const key of ['parentId', 'skillFamilyId', 'kind'] as const) {
     const value = patch[key];
     if (value === undefined) continue;
     if (value === null) delete unit[key];
     else (unit as Record<typeof key, string>)[key] = value;
   }
   if (patch.leaders !== undefined) setUnitLeaders(unit, patch.leaders);
-  else if (patch.managerPersonId !== undefined) delete unit.leaders;
+  else if (patch.managerPersonId !== undefined) {
+    // Only the first lead changes; other leads and deputies stay (#579).
+    const first = unitLeaders(unit).find((l) => l.role === 'lead');
+    const rest = unitLeaders(unit).filter((l) => l !== first);
+    setUnitLeaders(unit, [
+      ...(patch.managerPersonId
+        ? [{ personId: patch.managerPersonId, role: 'lead' as const }]
+        : []),
+      ...rest,
+    ]);
+  }
   linkCompany(out, unit);
   return checked(out, out);
 }

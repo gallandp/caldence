@@ -276,16 +276,26 @@ export interface LineLeader {
 
 /** The unit's leaders (#579); a file with only `managerPersonId` has that person as its lead. */
 export function unitLeaders(unit: LineUnit): LineLeader[] {
-  if (unit.leaders) return unit.leaders;
-  return unit.managerPersonId ? [{ personId: unit.managerPersonId, role: 'lead' }] : [];
+  const list = unit.leaders ?? [];
+  const manager = unit.managerPersonId;
+  // A build before #579 changes only `managerPersonId`: then that person leads first.
+  if (manager === undefined || list.find((l) => l.role === 'lead')?.personId === manager)
+    return list;
+  return [{ personId: manager, role: 'lead' }, ...list.filter((l) => l.personId !== manager)];
 }
 
 /** Stores `leaders` on the unit and keeps `managerPersonId` as its first lead (#579). */
 export function setUnitLeaders(unit: LineUnit, leaders: LineLeader[]): void {
-  const seen = new Set<string>();
-  const list = leaders.filter((l) => !seen.has(l.personId) && seen.add(l.personId));
+  // A person named twice is kept once, at the first place, as lead if any entry says so.
+  const list: LineLeader[] = [];
+  for (const l of leaders) {
+    const known = list.find((x) => x.personId === l.personId);
+    if (!known) list.push({ ...l });
+    else if (l.role === 'lead') known.role = 'lead';
+  }
   const first = list.find((l) => l.role === 'lead');
-  if (list.length > 0) unit.leaders = list;
+  // A single lead needs no list: `managerPersonId` says it, as in files before #579.
+  if (list.length > 1 || list[0]?.role === 'deputy') unit.leaders = list;
   else delete unit.leaders;
   if (first) unit.managerPersonId = first.personId;
   else delete unit.managerPersonId;

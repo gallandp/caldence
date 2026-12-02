@@ -614,7 +614,9 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
         o.leaders,
         `${p}.leaders`,
         (l, lp) => {
-          c.ref(l, 'personId', lp, ids.people);
+          // Unknown people are left out when read (`unitLeaders` callers look names up), so a
+          // build before #579 that removes a person does not make the file unreadable.
+          c.str(l, 'personId', lp);
           if (l.role !== 'lead' && l.role !== 'deputy') c.err(`${lp}.role`, 'error.type');
           if (seen.has(l.personId)) c.err(`${lp}.personId`, 'error.id.duplicate');
           seen.add(l.personId);

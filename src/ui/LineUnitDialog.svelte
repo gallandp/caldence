@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { LIMITS } from '../core/limits';
   import { addLineUnit, managerByName, personKey, updateLineUnit } from '../core/lineEdit';
   import {
     groupLineLevel,
@@ -240,6 +241,7 @@
             maxlength="200"
             placeholder={$t('line.unit.manager.placeholder')}
             aria-label={$t('line.unit.leader.name', { n: i + 1 })}
+            aria-describedby="{uid}-leader-{i}-new"
             bind:value={row.name}
           />
           <select aria-label={$t('line.unit.leader.role', { n: i + 1 })} bind:value={row.role}>
@@ -253,13 +255,16 @@
             onclick={() => removeLeader(i)}>×</button
           >
         </div>
-        {#if isNew(row)}
-          <p class="hint" role="status">
-            {$t('line.unit.manager.new', { name: row.name.trim() })}
-          </p>
-        {/if}
+        <p class="hint" id="{uid}-leader-{i}-new" role="status">
+          {isNew(row) ? $t('line.unit.manager.new', { name: row.name.trim() }) : ''}
+        </p>
       {/each}
-      <button type="button" class="add" onclick={addLeader}>{$t('line.unit.leader.add')}</button>
+      <button
+        type="button"
+        class="add"
+        disabled={leaders.length >= LIMITS.leaders}
+        onclick={addLeader}>{$t('line.unit.leader.add')}</button
+      >
       <p class="hint" id="{uid}-leaders-hint">{$t('line.unit.manager.hint')}</p>
     </fieldset>
     <div class="field">
@@ -342,6 +347,9 @@
   }
   .add {
     align-self: flex-start;
+  }
+  .hint:empty {
+    display: none;
   }
   .hint {
     margin: 0;
