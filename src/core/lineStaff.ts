@@ -1,5 +1,7 @@
 import { contextHint, type ContextHint } from './contextSwitch';
 import { contractFte, freeFte } from './line';
+import type { ISODate } from './date';
+import { ended, today } from './period';
 import {
   groupLineLevel,
   isCompanyLevel,
@@ -64,15 +66,26 @@ export function overLimitPeople(weeks: WeekLoad[], ws: Workspace): Set<string> {
 }
 
 /** The person's teams and areas with hours and average meeting hours. */
-export function commitments(ws: Workspace, personId: string, weeks: WeekLoad[]): Commitment[] {
+export function commitments(
+  ws: Workspace,
+  personId: string,
+  weeks: WeekLoad[],
+  on: ISODate = today(),
+): Commitment[] {
   const hpw = ws.settings.hoursPerWeek;
+  // A dated assignment that has ended no longer commits the person; one that starts later does.
+  const over = new Set(
+    (ws.assignments ?? [])
+      .filter((a) => a.personId === personId && ended(a, on))
+      .map((a) => a.teamId),
+  );
   const avg = (id: string) =>
     weeks.length > 0
       ? weeks.reduce((sum, w) => sum + (w.byTeamPerson[id]?.[personId] ?? 0), 0) / weeks.length
       : 0;
   const out: Commitment[] = [];
   for (const t of ws.teams) {
-    if (!t.members.some((m) => m.personId === personId)) continue;
+    if (!t.members.some((m) => m.personId === personId) || over.has(t.id)) continue;
     const hours = capacity(ws, personId, t.id);
     out.push({
       unitId: t.id,
@@ -135,7 +148,8 @@ function staffRow(ws: Workspace, person: Person, weeks: WeekLoad[], over: Set<st
       weeks.length > 0
         ? weeks.reduce((sum, w) => sum + (w.byPerson[person.id] ?? 0), 0) / weeks.length
         : 0,
-    free: freeFte(ws, person.id),
+    // The least free FTE from today on, so a commitment starting later already counts.
+    free: freeFte(ws, person.id, { from: today() }),
     overLimit: over.has(person.id),
     context: hint && !hint.overriddenIn ? hint : null,
   };

@@ -186,7 +186,7 @@ export function buildMatrix(
   const personRow = (person: Person): MatrixPerson => ({
     person,
     cells: work.get(person.id) ?? {},
-    free: freeFte(ws, person.id),
+    free: freeFte(ws, person.id, { from: today() }),
   });
   const sum = (people: MatrixPerson[]): Record<string, number> => {
     const out: Record<string, number> = {};

@@ -145,12 +145,26 @@ export interface DemandRow {
   fits: string[];
 }
 
-export function demandRows(ws: Workspace, team: Team): DemandRow[] {
+export function demandRows(ws: Workspace, team: Team, on: ISODate = today()): DemandRow[] {
   return (team.demands ?? []).map((demand) => {
     const who = (ws.assignments ?? [])
       .filter((a) => a.teamId === team.id && a.demandId === demand.id)
       .map((a) => ({ personId: a.personId, fte: a.fte, ...pick(a) }));
-    const committed = Math.round(who.reduce((s, x) => s + x.fte, 0) * 100) / 100;
+    // Committed counts only assignments not ended by `on` (#563), and people staffed one after
+    // the other once: the most staffed at the same time from `on` (or the demand's start) on.
+    const start = demand.from !== undefined && demand.from > on ? demand.from : on;
+    const live = who.filter((w) => !ended(w, start));
+    const days = [
+      start,
+      ...live.flatMap((w) => (w.from !== undefined && w.from > start ? [w.from] : [])),
+    ];
+    const committed =
+      Math.round(
+        Math.max(
+          0,
+          ...days.map((day) => live.reduce((s, w) => s + (covers(w, day) ? w.fte : 0), 0)),
+        ) * 100,
+      ) / 100;
     const skillId = demand.skillId;
     const fits =
       skillId === undefined
