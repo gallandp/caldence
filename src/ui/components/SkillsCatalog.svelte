@@ -425,7 +425,8 @@
   .usage {
     font-size: 0.85rem;
     color: var(--text-muted);
-    min-width: 6rem;
+    min-width: 12rem;
+    text-align: end;
     font-variant-numeric: tabular-nums;
   }
   .short {
@@ -441,6 +442,8 @@
   }
   dialog {
     width: min(32rem, calc(100vw - 2 * var(--space)));
+    margin: auto;
+    box-sizing: border-box;
     padding: calc(var(--space) * 1.5);
     background: var(--bg);
     color: var(--text);
@@ -461,8 +464,23 @@
     max-height: 18rem;
     overflow-y: auto;
   }
-  .people li {
-    padding: 0.25rem 0;
+  dialog .hint {
+    margin-bottom: 0.75rem;
+  }
+  .people label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+  }
+  @media (max-width: 40rem) {
+    .head input {
+      flex-basis: 100%;
+    }
+    .usage {
+      min-width: 0;
+      text-align: start;
+    }
   }
   .actions {
     display: flex;
