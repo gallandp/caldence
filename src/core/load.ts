@@ -1,3 +1,4 @@
+import { areaSubtree } from './productLevels';
 import { weeklyLimit } from './line';
 import { addDays, diffDays, mondayOf, type ISODate } from './date';
 import {
@@ -202,10 +203,13 @@ export function capacity(ws: Workspace, personId: string, unitId?: string): numb
     (t) =>
       (scope === undefined || scope.has(t.id)) && t.members.some((m) => m.personId === personId),
   );
-  // An area counts only its own hours: its people have 0 there without an entry (#265).
+  // An area counts only its own hours and those of the areas below it (#541): its people have 0
+  // there without an entry (#265).
+  const selected = teamId === undefined ? undefined : ws.areas.find((a) => a.id === teamId);
+  const areaScope = selected ? new Set(areaSubtree(ws, selected).map((a) => a.id)) : undefined;
   const areas = ws.areas.filter(
     (a) =>
-      (teamId === undefined || a.id === teamId) &&
+      (teamId === undefined || (areaScope?.has(a.id) ?? false)) &&
       (Object.hasOwn(a.memberHours, personId) || a.members.some((m) => m.personId === personId)),
   );
   if (teams.length === 0 && areas.length === 0)

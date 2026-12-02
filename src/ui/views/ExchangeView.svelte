@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { productLevelWord } from '../../i18n/levels';
   import { tick } from 'svelte';
   import { get } from 'svelte/store';
   import { importEvents } from '../../core/edit';
@@ -26,7 +27,7 @@
   import { hasLineData } from '../../core/line';
   import { structureSheets } from '../../core/structureSheets';
   import { unitLoadIds } from '../../core/model';
-  import { formatDisplayDate, formatNumber, locale, translate as t } from '../../i18n';
+  import { formatDisplayDate, formatNumber, levels, locale, translate as t } from '../../i18n';
   import { ruleSummary } from '../meetings/rules';
   import HolidayDrops from '../components/HolidayDrops.svelte';
   import { resolveRegion } from '../../core/regions';
@@ -377,6 +378,7 @@
           repeats: (e, unit) => ruleSummary(e.rule, unit, $t, $locale),
           percent: (share) =>
             $t('meet.role.shareOnly', { share: formatNumber($locale, share * 100, 0) }),
+          levelWord: (id) => productLevelWord($levels, ws.settings, id),
         },
         { lineData: lineData && withLineData },
       );

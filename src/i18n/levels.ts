@@ -1,6 +1,6 @@
 import type { LevelNames } from '../core/levels';
 import { DEFAULT_LINE_LEVELS, groupLineLevel, lowestLineLevel } from '../core/lineLevels';
-import type { LineLevel } from '../core/model';
+import type { LineLevel, Settings } from '../core/model';
 import { t, type Locale } from './index';
 
 /** Words for the two levels; `…Lc` is the form inside an English sentence (German keeps capitals). */
@@ -148,3 +148,17 @@ export const lineLevelWord = (w: LevelWords, kind: string): string =>
     ? w.org
     : (w.lineLevels.find((l) => l.id === kind)?.word ??
       (kind === 'company' ? w.lineCompany : kind === 'group' ? w.lineGroup : w.lineTeam));
+
+/**
+ * The word for a product level (#541): its own name, else for the built-in ones the area or team
+ * word of `levelNames` or the language.
+ */
+export function productLevelWord(
+  w: LevelWords,
+  settings: Pick<Settings, 'productLevels'>,
+  id: string,
+): string {
+  const own = settings.productLevels?.find((l) => l.id === id)?.name?.trim();
+  if (own) return own;
+  return id === 'team' ? w.team : id === 'area' ? w.area : id;
+}

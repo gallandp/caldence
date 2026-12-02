@@ -2,6 +2,16 @@
   import { tick } from 'svelte';
   import { setRoleLinks, teamRoleIds, unmatchedRoles } from '../core/areaEdit';
   import { addArea, setAreaTeams } from '../core/edit';
+  import { setAreaParent } from '../core/productEdit';
+  import {
+    areaLevel,
+    areaLevels,
+    areaSubtree,
+    defaultAreaLevel,
+    productLevelIndex,
+  } from '../core/productLevels';
+  import { productLevelWord } from '../i18n/levels';
+  import { levels as levelStore } from '../i18n';
   import type { Area, RoleLink } from '../core/model';
   import { translate as t } from '../i18n';
   import ConfirmDialog, { type Choice } from './components/ConfirmDialog.svelte';
@@ -27,6 +37,37 @@
   const linkKey = (teamId: string, roleId: string) => `${teamId} ${roleId}`;
 
   const teams = $derived($workspace.teams);
+
+  // Nested areas (#541): with more than one area level the dialog places the area.
+  const settings = $derived($workspace.settings);
+  const placeable = $derived(areaLevels(settings).length > 1);
+  let level = $state('');
+  let parentId = $state('');
+  /** The areas the area can sit in: on a higher level, and not the area itself or below it. */
+  const parents = $derived.by(() => {
+    const own = area ? new Set(areaSubtree($workspace, area).map((a) => a.id)) : new Set();
+    const at = productLevelIndex(settings, level);
+    return $workspace.areas.filter(
+      (a) => !own.has(a.id) && productLevelIndex(settings, areaLevel(settings, a)) < at,
+    );
+  });
+  /** The levels the area can take: above every area inside it (#541). */
+  const levelChoices = $derived.by(() => {
+    const list = areaLevels(settings);
+    if (!area) return list;
+    const below = areaSubtree($workspace, area).slice(1);
+    const top = Math.min(
+      Infinity,
+      ...below.map((a) => productLevelIndex(settings, areaLevel(settings, a))),
+    );
+    return list.filter((l) => productLevelIndex(settings, l.id) < top);
+  });
+  function onLevel() {
+    general = '';
+    // A parent that is no longer on a higher level is dropped, so the select shows what is saved.
+    if (!parents.some((a) => a.id === parentId)) parentId = '';
+  }
+  const levelWord = (id: string) => productLevelWord($levelStore, settings, id);
   /** The other area a team is in now, if any. */
   const otherArea = (teamId: string) =>
     $workspace.areas.find((a) => a.id !== area?.id && a.teamIds.includes(teamId));
@@ -59,6 +100,8 @@
     area = of;
     name = '';
     chosen = of ? [...of.teamIds] : [];
+    level = of ? areaLevel($workspace.settings, of) : defaultAreaLevel($workspace.settings);
+    parentId = of?.parentId ?? '';
     links = Object.fromEntries(
       (of?.roleLinks ?? []).map((l) => [linkKey(l.teamId, l.roleId), l.teamRoleId]),
     );
@@ -88,12 +131,18 @@
         return teamRoleId ? [{ teamId: team.id, roleId, teamRoleId }] : [];
       }),
     );
+    // A parent that no longer fits the chosen level is dropped: the area goes to the top.
+    const parent = parents.some((a) => a.id === parentId) ? parentId : undefined;
+    const place = placeable ? { parentId: parent, level } : undefined;
     const result = target
       ? workspace.apply((ws) => {
           const r = setAreaTeams(ws, target.id, chosen);
-          return r.ok ? setRoleLinks(r.value, target.id, chosenLinks) : r;
+          const linked = r.ok ? setRoleLinks(r.value, target.id, chosenLinks) : r;
+          return linked.ok && place
+            ? setAreaParent(linked.value, target.id, place.parentId, place.level)
+            : linked;
         })
-      : workspace.apply((ws) => addArea(ws, value, chosen));
+      : workspace.apply((ws) => addArea(ws, value, chosen, place));
     if (!result.ok) {
       general = result.errors[0]?.key ?? 'error.type';
       return;
@@ -136,6 +185,27 @@
         {#if error}
           <p class="field-error" id="{uid}-err">{$t(error, { path: $t('area.dialog.name') })}</p>
         {/if}
+      </div>
+    {/if}
+    {#if placeable}
+      <div class="place">
+        <div class="field">
+          <label for="{uid}-level">{$t('area.dialog.level')}</label>
+          <select id="{uid}-level" bind:value={level} onchange={onLevel}>
+            {#each levelChoices as l (l.id)}
+              <option value={l.id}>{levelWord(l.id)}</option>
+            {/each}
+          </select>
+        </div>
+        <div class="field">
+          <label for="{uid}-parent">{$t('area.dialog.parent')}</label>
+          <select id="{uid}-parent" bind:value={parentId} onchange={() => (general = '')}>
+            <option value="">{$t('area.dialog.parent.none')}</option>
+            {#each parents as a (a.id)}
+              <option value={a.id}>{a.name} ({levelWord(areaLevel(settings, a))})</option>
+            {/each}
+          </select>
+        </div>
       </div>
     {/if}
     <fieldset>
@@ -253,6 +323,18 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 0.4rem 0.5rem;
+    min-width: 0;
+  }
+  .place {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space);
+  }
+  .place .field {
+    flex: 1 1 10rem;
+  }
+  select {
+    font: inherit;
     min-width: 0;
   }
   fieldset {

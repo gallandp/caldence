@@ -10,6 +10,7 @@
     renameOrganisation,
     updateTeam,
   } from '../core/edit';
+  import { childAreas, teamsBelow } from '../core/productLevels';
   import {
     hasLine,
     areaOf,
@@ -75,10 +76,12 @@
   const activeAreaOf = $derived(active ? areaOf($workspace, active.id) : undefined);
   const ungrouped = $derived(teams.filter((x) => !areaOf($workspace, x.id)));
   const teamName = (id: string) => teams.find((x) => x.id === id)?.name ?? '';
+  /** Every team below an area, nested areas' teams too (#541). */
+  const below = (area: Area) => teamsBelow($workspace, area).length;
   const teamCount = (area: Area) =>
-    $t(area.teamIds.length === 1 ? 'area.count.one' : 'area.count.other', {
-      n: area.teamIds.length,
-    });
+    $t(below(area) === 1 ? 'area.count.one' : 'area.count.other', { n: below(area) });
+  /** The top areas; nested ones show inside their area (#541). */
+  const topAreas = $derived(childAreas($workspace));
 
   let dialog: HTMLDialogElement | undefined;
   let mode = $state<'add' | 'rename' | 'renameArea' | 'renameOrg' | 'renameLine'>('add');
@@ -325,6 +328,32 @@
   >
 {/snippet}
 
+{#snippet areaOption(area: Area)}
+  {@const nested = childAreas($workspace, area.id)}
+  <li>
+    <button
+      type="button"
+      class="opt"
+      aria-current={area.id === $activeTeamId ? 'true' : undefined}
+      onclick={() => choose(area.id)}
+    >
+      <span class="avatar mini area" aria-hidden="true">{@render areaIcon()}</span>
+      <span class="opt-name">{area.name}</span>
+      <span class="sr-only">{$t('area.option')}</span>
+      <span class="count"
+        ><span aria-hidden="true">{below(area)}</span><span class="sr-only">{teamCount(area)}</span
+        ></span
+      >
+    </button>
+    {#if nested.length > 0 || area.teamIds.length > 0}
+      <ul class="kids">
+        {#each nested as child (child.id)}{@render areaOption(child)}{/each}
+        {#each area.teamIds as id (id)}{@render teamOption(id)}{/each}
+      </ul>
+    {/if}
+  </li>
+{/snippet}
+
 {#snippet teamOption(id: string)}
   <li>
     <button
@@ -471,30 +500,7 @@
         {/if}
         {#if areas.length > 0}
           <ul>
-            {#each areas as area (area.id)}
-              <li>
-                <button
-                  type="button"
-                  class="opt"
-                  aria-current={area.id === $activeTeamId ? 'true' : undefined}
-                  onclick={() => choose(area.id)}
-                >
-                  <span class="avatar mini area" aria-hidden="true">{@render areaIcon()}</span>
-                  <span class="opt-name">{area.name}</span>
-                  <span class="sr-only">{$t('area.option')}</span>
-                  <span class="count"
-                    ><span aria-hidden="true">{area.teamIds.length}</span><span class="sr-only"
-                      >{teamCount(area)}</span
-                    ></span
-                  >
-                </button>
-                {#if area.teamIds.length > 0}
-                  <ul class="kids">
-                    {#each area.teamIds as id (id)}{@render teamOption(id)}{/each}
-                  </ul>
-                {/if}
-              </li>
-            {/each}
+            {#each topAreas as area (area.id)}{@render areaOption(area)}{/each}
           </ul>
           {#if ungrouped.length > 0}
             <p class="group" id="{uid}-ungrouped">{$t('area.ungrouped')}</p>
