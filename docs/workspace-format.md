@@ -31,9 +31,9 @@ All ids (the workspace `id` and the ids of roles, people, categories, teams, are
 
 These fields came with Caldence 2 (#315) without a new schema version: format 2 already keeps 1.x from opening such files. All of them are optional; files without them open unchanged.
 
-A **person** may have `lineUnitId` (the line unit they belong to), `contractFte` (0.1 to 1.0; missing means 1.0), `skillIds` (skill ids, each once), `companyId` and `pseudonymous: true` (only with `lineUnitId`: the person stands for a real person kept in a separate line file, #333). There is no personnel number and no free text about a person in the file.
+A **person** may have `lineUnitId` (the line unit they belong to), `contractFte` (0.1 to 1.0; missing means 1.0), `skillIds` (skill ids, each once), `skillLevels` (skill id → experience level id, only for skills in `skillIds`, #593), `companyId` and `pseudonymous: true` (only with `lineUnitId`: the person stands for a real person kept in a separate line file, #333). There is no personnel number and no free text about a person in the file.
 
-A **line unit** is `{ id, name, parentId?, managerPersonId?, skillFamilyId? }`. Units without `parentId` hang under the organisation; the tree has at most three levels and no cycles. A unit with sub-units is shown as a *Fachgruppe* (specialist group), one without as a *Linienteam* (line team); `settings.lineLevelNames` `{ group, team }` gives them own names. An **area** may name its skill family (`skillFamilyId`).
+A **line unit** is `{ id, name, parentId?, managerPersonId?, skillFamilyId? }`. Units without `parentId` hang under the organisation; the tree has at most three levels and no cycles. A unit with sub-units is shown as a *Fachgruppe* (specialist group), one without as a *Linienteam* (line team); `settings.lineLevelNames` `{ group, team }` gives them own names. An **area** may name its skill family (`skillFamilyId`). `experienceLevels` is a list of `{ id, name }` (#593), lowest first, the same for all skills; without it skills have no levels.
 
 A **team** may list `demands`: `{ id, skillId?, fte, roleId }`, what it needs from the line, e.g. 2.0 FTE Java in the development team role. Without `skillId` it is a role-only demand ("Scrum Master · 0.5"). Ids are unique within the team; `fte` is above 0 and at most 100.
 

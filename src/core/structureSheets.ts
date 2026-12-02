@@ -174,8 +174,13 @@ export function structureSheets(
             ws.companies?.find((c) => c.id === personCompanyId(ws, p))?.name ?? null,
             p.contractFte ?? 1,
             (p.skillIds ?? [])
-              .map((id) => ws.skills?.find((s) => s.id === id)?.name ?? id)
-              .join(', '),
+              .map((id) => {
+                const name = ws.skills?.find((s) => s.id === id)?.name ?? id;
+                // As the staff import reads it (#593): "Java (Senior)".
+                const level = ws.experienceLevels?.find((l) => l.id === p.skillLevels?.[id]);
+                return level ? `${name} (${level.name})` : name;
+              })
+              .join('; '),
           ]),
         },
       ]

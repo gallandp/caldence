@@ -1,15 +1,22 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { removeSkill, removeSkillFamily } from '../../core/line';
   import {
+    addExperienceLevel,
     addSkill,
     addSkillFamily,
+    experienceLevelUsage,
     familyUsage,
+    levelSpread,
     mergeSkill,
+    moveExperienceLevel,
+    removeExperienceLevel,
+    renameExperienceLevel,
     renameSkill,
     renameSkillFamily,
     setSkillHolders,
+    setSkillLevel,
     skillFigures,
     skillUsage,
   } from '../../core/lineEdit';
@@ -22,8 +29,9 @@
   /**
    * The skill catalog of the line (#592, before in a dialog #316/#389): skills per family with
    * who holds them, the current demand and a shortage hint; add, rename, merge and delete skills
-   * and families, and give a skill to several people at once or take it from them. Skills are
-   * plain tags (epic #314), so there are no levels. Every change can be undone with Ctrl+Z.
+   * and families, and give a skill to several people at once or take it from them. Optional
+   * experience levels (#593), the same for all skills, rank who holds a skill; without them skills
+   * are plain tags (epic #314). Every change can be undone with Ctrl+Z.
    */
   let { prefer }: { prefer?: string } = $props();
   const uid = $props.id();
@@ -37,6 +45,8 @@
   let mergeFrom = $state('');
   let mergeInto = $state('');
   let merging = $state(false);
+  let newLevel = $state('');
+  let deletingLevel = $state<string | null>(null);
 
   const ws = $derived($workspace);
   // The unit's own family first, so a line team sees its skills at the top.
@@ -56,6 +66,28 @@
     );
   const nameOf = (id: string) => allSkills.find((s) => s.id === id)?.name ?? id;
   const fte = (n: number) => formatNumber($locale, n, 1);
+  const xLevels = $derived(ws.experienceLevels ?? []);
+  const levelName = (id: string | null) => xLevels.find((l) => l.id === id)?.name ?? '';
+  const spreadText = (skillId: string) =>
+    levelSpread(ws, skillId)
+      .map((x) => $t('line.skills.spread', { n: x.n, stage: x.name }))
+      .join(', ');
+  function onAddLevel(event: Event) {
+    event.preventDefault();
+    if (apply((w) => addExperienceLevel(w, newLevel)).ok) newLevel = '';
+  }
+  function onConfirmLevel(choice: Choice) {
+    const id = deletingLevel;
+    deletingLevel = null;
+    if (choice === 'save' && id) apply((w) => ({ ok: true, value: removeExperienceLevel(w, id) }));
+  }
+  const levelMessage = (id: string) => {
+    const n = experienceLevelUsage(ws, id);
+    if (n === 0) return $t('line.skills.levels.delete.unused');
+    return n === 1
+      ? $t('line.skills.levels.delete.usedOne')
+      : $t('line.skills.levels.delete.used', { n });
+  };
 
   function apply(change: (ws: Workspace) => Result<Workspace> | Result<[Workspace, string]>) {
     const result = workspace.apply(change);
@@ -120,6 +152,8 @@
   let holdersOf = $state('');
   let holderQuery = $state('');
   const picked = new SvelteSet<string>();
+  /** person id -> level id ('' = none), for ticked people (#593). */
+  const levelOf = new SvelteMap<string, string>();
   let holdersButton: HTMLElement | null = null;
   const people = $derived([...ws.people].sort((a, b) => a.name.localeCompare(b.name)));
   const shownPeople = $derived(
@@ -135,9 +169,19 @@
     holdersOf = skillId;
     holderQuery = '';
     picked.clear();
-    for (const p of ws.people) if (p.skillIds?.includes(skillId)) picked.add(p.id);
+    levelOf.clear();
+    for (const p of ws.people)
+      if (p.skillIds?.includes(skillId)) {
+        picked.add(p.id);
+        levelOf.set(p.id, p.skillLevels?.[skillId] ?? '');
+      }
     await tick();
     holdersDialog?.showModal();
+  }
+  function levelAll(event: Event) {
+    const select = event.currentTarget as HTMLSelectElement;
+    for (const id of picked) levelOf.set(id, select.value);
+    select.value = 'keep';
   }
   function pickShown(on: boolean) {
     for (const p of shownPeople) {
@@ -151,7 +195,14 @@
     const drop = ws.people.filter((p) => !picked.has(p.id)).map((p) => p.id);
     const result = apply((w) => {
       const on = setSkillHolders(w, id, add, true);
-      return on.ok ? setSkillHolders(on.value, id, drop, false) : on;
+      let next = on.ok ? setSkillHolders(on.value, id, drop, false) : on;
+      // Then the levels of the ticked, one call per level (#593).
+      for (const level of ['', ...xLevels.map((l) => l.id)]) {
+        if (!next.ok) break;
+        const who = add.filter((p) => (levelOf.get(p) ?? '') === level);
+        next = setSkillLevel(next.value, id, who, level || null);
+      }
+      return next;
     });
     if (result.ok) holdersDialog?.close();
   }
@@ -159,6 +210,57 @@
 
 <div class="catalog">
   <p class="hint">{$t('line.skills.hint')}</p>
+
+  <section class="family levels" aria-labelledby="{uid}-levels">
+    <h3 id="{uid}-levels">{$t('line.skills.levels')}</h3>
+    <p class="hint">{$t('line.skills.levels.hint')}</p>
+    {#if xLevels.length > 0}
+      <ol class="skills">
+        {#each xLevels as l, i (l.id)}
+          <li>
+            <input
+              type="text"
+              value={l.name}
+              aria-label={$t('line.skills.levels.rename', { stage: l.name })}
+              onchange={(e) => {
+                const value = (e.currentTarget as HTMLInputElement).value;
+                apply((w) => renameExperienceLevel(w, l.id, value));
+              }}
+            />
+            <button
+              type="button"
+              class="secondary icon"
+              disabled={i === 0}
+              aria-label={$t('line.skills.levels.up', { stage: l.name })}
+              onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, -1) }))}
+              >↑</button
+            >
+            <button
+              type="button"
+              class="secondary icon"
+              disabled={i === xLevels.length - 1}
+              aria-label={$t('line.skills.levels.down', { stage: l.name })}
+              onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, 1) }))}
+              >↓</button
+            >
+            <button
+              type="button"
+              class="danger"
+              aria-label={$t('line.skills.levels.delete', { stage: l.name })}
+              onclick={() => (deletingLevel = l.id)}>{$t('line.skills.deleteShort')}</button
+            >
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    <form class="row add" onsubmit={onAddLevel}>
+      <div class="field grow">
+        <label for="{uid}-new-level">{$t('line.skills.levels.new')}</label>
+        <input id="{uid}-new-level" type="text" bind:value={newLevel} />
+      </div>
+      <button type="submit" class="secondary">{$t('line.skills.levels.add')}</button>
+    </form>
+  </section>
 
   <div class="row">
     <div class="field grow">
@@ -240,6 +342,7 @@
           <ul class="skills">
             {#each skills as s (s.id)}
               {@const n = figures.get(s.id)}
+              {@const spread = xLevels.length > 0 ? spreadText(s.id) : ''}
               <li>
                 <input
                   type="text"
@@ -258,6 +361,7 @@
                     .filter(Boolean)
                     .join(' · ')}</span
                 >
+                {#if spread}<span class="spread">{spread}</span>{/if}
                 {#if n && n.demand > n.supply}
                   <span class="short"
                     >{$t('line.skills.short', { fte: fte(n.demand - n.supply) })}</span
@@ -309,6 +413,16 @@
     <button type="button" class="secondary" onclick={() => pickShown(false)}
       >{$t('line.skills.holders.none')}</button
     >
+    {#if xLevels.length > 0}
+      <div class="field">
+        <label for="{uid}-level-all">{$t('line.skills.holders.levelAll')}</label>
+        <select id="{uid}-level-all" value="keep" onchange={levelAll} disabled={picked.size === 0}>
+          <option value="keep">{$t('line.skills.holders.keep')}</option>
+          <option value="">{$t('line.skill.noLevel')}</option>
+          {#each xLevels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+        </select>
+      </div>
+    {/if}
   </div>
   <ul class="people">
     {#each shownPeople as p (p.id)}
@@ -324,6 +438,16 @@
           />
           {p.name}</label
         >
+        {#if xLevels.length > 0 && picked.has(p.id)}
+          <select
+            aria-label={$t('line.skills.holders.level', { name: p.name })}
+            value={levelOf.get(p.id) ?? ''}
+            onchange={(e) => levelOf.set(p.id, (e.currentTarget as HTMLSelectElement).value)}
+          >
+            <option value="">{$t('line.skill.noLevel')}</option>
+            {#each xLevels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+          </select>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -349,6 +473,15 @@
   confirmLabel={$t('line.skills.deleteShort')}
   discard={false}
   onchoose={onConfirmDelete}
+/>
+
+<ConfirmDialog
+  open={deletingLevel !== null}
+  title={$t('line.skills.levels.delete.title', { stage: levelName(deletingLevel) })}
+  message={deletingLevel ? levelMessage(deletingLevel) : ''}
+  confirmLabel={$t('line.skills.deleteShort')}
+  discard={false}
+  onchoose={onConfirmLevel}
 />
 
 <ConfirmDialog
@@ -395,6 +528,10 @@
   .head {
     align-items: center;
   }
+  .levels h3 {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+  }
   .head h3 {
     margin: 0;
     font-size: 1rem;
@@ -428,6 +565,24 @@
     min-width: 12rem;
     text-align: end;
     font-variant-numeric: tabular-nums;
+  }
+  .spread {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .icon {
+    min-width: 44px;
+  }
+  .people li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+  .people select {
+    flex: 0 1 10rem;
+    min-width: 0;
   }
   .short {
     font-size: 0.85rem;
@@ -468,6 +623,7 @@
     margin-bottom: 0.75rem;
   }
   .people label {
+    flex: 1 1 auto;
     display: flex;
     align-items: center;
     gap: 0.5rem;

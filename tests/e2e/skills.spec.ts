@@ -64,3 +64,33 @@ test('the skills page counts, filters, bulk-assigns and merges (#592)', async ({
   // Mo held both; Sam comes with Handel: Mo, Ola, Sam.
   await expect(row(view, 'Orvalis Lager')).toContainText('3 people · needed 2.5 FTE');
 });
+
+test('experience levels: define, assign in bulk, show the spread, delete (#593)', async ({
+  page,
+}) => {
+  const view = await toSkills(page);
+  for (const name of ['Lead', 'Trainee']) {
+    await view.getByLabel('New level').fill(name);
+    await view.getByRole('button', { name: 'Add level' }).click();
+  }
+  // Trainee is the lower one: move it up.
+  await view.getByRole('button', { name: 'Move Trainee up' }).click();
+  await expect(view.getByLabel('Name of level Trainee')).toBeVisible();
+  await expect(view.getByRole('button', { name: 'Move Trainee up' })).toBeDisabled();
+
+  // Everyone holding Lager becomes Lead at once; then one of them a Trainee.
+  await view.getByRole('button', { name: 'People with Orvalis Lager' }).click();
+  const holders = page.getByRole('dialog', { name: 'People with Orvalis Lager' });
+  await holders.getByLabel('Level for all ticked').selectOption({ label: 'Lead' });
+  await holders.getByLabel('Level of Sam').selectOption({ label: 'Trainee' });
+  await holders.getByRole('button', { name: 'Save' }).click();
+  await expect(row(view, 'Orvalis Lager')).toContainText('1 × Trainee, 1 × Lead');
+
+  // Deleting a level in use names how many assignments lose it.
+  await view.getByRole('button', { name: 'Delete level Lead' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete level “Lead”?' });
+  await expect(confirm).toContainText('1 skill assignment loses this level');
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(row(view, 'Orvalis Lager')).toContainText('1 × Trainee');
+  await expect(row(view, 'Orvalis Lager')).not.toContainText('Lead');
+});

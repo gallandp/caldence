@@ -1,6 +1,6 @@
 <script lang="ts">
   import { contextLoss } from '../../core/contextSwitch';
-  import { updateLinePerson } from '../../core/lineEdit';
+  import { setSkillLevel, updateLinePerson } from '../../core/lineEdit';
   import { lineTree, personCompanyId, type StaffRow } from '../../core/lineStaff';
   import { capacity, fte as share } from '../../core/load';
   import { lineRootName, ORG_UNIT } from '../../core/model';
@@ -57,6 +57,13 @@
   }
   const removeSkill = (id: string) =>
     set({ skillIds: (row.person.skillIds ?? []).filter((x) => x !== id) });
+  const xLevels = $derived(ws.experienceLevels ?? []);
+  function setLevel(skillId: string, event: Event) {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    const id = row.person.id;
+    const result = workspace.apply((w) => setSkillLevel(w, skillId, [id], value || null));
+    error = result.ok ? '' : (result.errors[0]?.key ?? 'error.type');
+  }
   const skillName = (id: string) => ws.skills?.find((s) => s.id === id)?.name ?? id;
   /** The company of the company unit above the person (#399), shown as the empty choice. */
   const inherited = $derived.by(() => {
@@ -165,7 +172,14 @@
       <div class="chips">
         {#each row.person.skillIds ?? [] as s (s)}
           <span class="chip"
-            >{skillName(s)}<button
+            >{skillName(s)}{#if xLevels.length > 0}<select
+                class="level"
+                aria-label={$t('line.skill.level', { skill: skillName(s) })}
+                value={row.person.skillLevels?.[s] ?? ''}
+                onchange={(e) => setLevel(s, e)}
+                ><option value="">{$t('line.skill.noLevel')}</option
+                >{#each xLevels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}</select
+              >{/if}<button
               type="button"
               class="remove"
               aria-label={$t('line.skill.remove', { skill: skillName(s), name: row.person.name })}
@@ -289,6 +303,18 @@
     color: var(--line);
     font-size: 0.85rem;
     font-weight: 600;
+  }
+  /* The level inside the chip (#593): quiet, in the chip's colour. */
+  .chip select.level {
+    margin-left: 0.35rem;
+    padding: 0 0.2rem;
+    min-height: 0;
+    width: auto;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
   }
   :global(#app) .detail button.remove {
     min-width: 1.75rem;

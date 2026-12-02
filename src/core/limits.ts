@@ -36,6 +36,7 @@ export const LIMITS = {
   productLevels: 8,
   skillFamilies: 100,
   skills: 500,
+  experienceLevels: 20,
   companies: 20,
   /** FTE of one demand. */
   demandFte: 100,

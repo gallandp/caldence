@@ -494,6 +494,8 @@ export function lineExampleWorkspace(locale: Locale = 'de'): Workspace {
           companyId,
           ...(fte < 1 ? { contractFte: fte } : {}),
           skillIds,
+          // Experience levels (#593) from the running number, so the generator's sequence stays.
+          skillLevels: { [s1]: ['xl1', 'xl2', 'xl2', 'xl3'][people.length % 4]! },
         });
         staff.push({ id, skills: skillIds, free: fte });
       }
@@ -876,6 +878,11 @@ export function lineExampleWorkspace(locale: Locale = 'de'): Workspace {
     lineUnits,
     skillFamilies: Object.entries(FAMILIES).map(([id, n]) => ({ id, name: L(n) })),
     skills: Object.entries(SKILLS).map(([id, [n, familyId]]) => ({ id, name: L(n), familyId })),
+    experienceLevels: [
+      { id: 'xl1', name: L(['Einsteiger', 'Trainee']) },
+      { id: 'xl2', name: L(['Praktiker', 'Practitioner']) },
+      { id: 'xl3', name: L(['Leitend', 'Lead']) },
+    ],
     companies: Object.entries(COMPANIES).map(([id, name]) => ({ id, name })),
     assignments,
     view: { unit: '@organisation', page: 'team' },
