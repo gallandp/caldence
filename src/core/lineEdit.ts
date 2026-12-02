@@ -1,7 +1,7 @@
 import { addItem, newId } from './edit';
 import type { ISODate } from './date';
 import { ended, today } from './period';
-import { removeSkill } from './line';
+import { dropSkillLevel, removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
 import {
@@ -271,9 +271,14 @@ export function mergeSkill(ws: Workspace, fromId: string, intoId: string): Resul
   if (fromId === intoId || !ws.skills?.some((s) => s.id === intoId))
     return fail('skills', 'error.ref.unknown');
   const out = structuredClone(ws);
-  for (const p of out.people)
+  for (const p of out.people) {
     if (p.skillIds?.includes(fromId))
       p.skillIds = [...new Set(p.skillIds.map((id) => (id === fromId ? intoId : id)))];
+    // The level of the kept skill wins; without one, the merged skill's level moves over (#593).
+    const level = p.skillLevels?.[fromId];
+    if (level !== undefined && p.skillLevels![intoId] === undefined) p.skillLevels![intoId] = level;
+    dropSkillLevel(p, fromId);
+  }
   for (const t of out.teams)
     for (const d of t.demands ?? []) if (d.skillId === fromId) d.skillId = intoId;
   const merged = removeSkill(out, fromId);
@@ -298,6 +303,9 @@ export function updateLinePerson(
       delete person[key];
     else (person as unknown as Record<string, unknown>)[key] = value;
   }
+  // A skill taken away takes its level with it (#593).
+  for (const id of Object.keys(person.skillLevels ?? {}))
+    if (!person.skillIds?.includes(id)) dropSkillLevel(person, id);
   // A pseudonymous person exists only through a line unit (#333).
   if (person.pseudonymous && person.lineUnitId === undefined) delete person.pseudonymous;
   return checked(out, out);
@@ -347,6 +355,98 @@ export function setSkillHolders(
     const next = has ? [...rest, skillId] : rest;
     if (next.length > 0) p.skillIds = next;
     else delete p.skillIds;
+    if (!has) dropSkillLevel(p, skillId);
   }
   return checked(out, out);
+}
+
+/**
+ * Sets the experience level of one skill for several people at once (#593); `null` clears it.
+ * Only people who hold the skill get a level.
+ */
+export function setSkillLevel(
+  ws: Workspace,
+  skillId: string,
+  personIds: string[],
+  levelId: string | null,
+): Result<Workspace> {
+  if (levelId !== null && !ws.experienceLevels?.some((l) => l.id === levelId))
+    return fail('experienceLevels', 'error.ref.unknown');
+  const out = structuredClone(ws);
+  const ids = new Set(personIds);
+  for (const p of out.people) {
+    if (!ids.has(p.id) || !p.skillIds?.includes(skillId)) continue;
+    if (levelId === null) dropSkillLevel(p, skillId);
+    else p.skillLevels = { ...p.skillLevels, [skillId]: levelId };
+  }
+  return checked(out, out);
+}
+
+/** Adds an experience level at the end, i.e. as the highest (#593). */
+export function addExperienceLevel(ws: Workspace, name: string): Result<[Workspace, string]> {
+  const list = ws.experienceLevels ?? [];
+  const n = named(name, `experienceLevels.${list.length}.name`);
+  if (!n.ok) return n;
+  const out = structuredClone(ws);
+  const id = newId(
+    'xl',
+    list.map((l) => l.id),
+  );
+  out.experienceLevels = [...list, { id, name: n.value }];
+  return checked(out, [out, id]);
+}
+
+export function renameExperienceLevel(
+  ws: Workspace,
+  levelId: string,
+  name: string,
+): Result<Workspace> {
+  const out = structuredClone(ws);
+  const i = out.experienceLevels?.findIndex((l) => l.id === levelId) ?? -1;
+  if (i < 0) return fail('experienceLevels', 'error.ref.unknown');
+  const n = named(name, `experienceLevels.${i}.name`);
+  if (!n.ok) return n;
+  out.experienceLevels![i]!.name = n.value;
+  return checked(out, out);
+}
+
+/** Moves a level one place up (-1, lower rank) or down (+1). */
+export function moveExperienceLevel(ws: Workspace, levelId: string, by: -1 | 1): Workspace {
+  const list = [...(ws.experienceLevels ?? [])];
+  const i = list.findIndex((l) => l.id === levelId);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= list.length) return ws;
+  [list[i], list[j]] = [list[j]!, list[i]!];
+  return { ...ws, experienceLevels: list };
+}
+
+/** How many person-skill pairs carry a level (#593), for the delete confirmation. */
+export function experienceLevelUsage(ws: Workspace, levelId: string): number {
+  let n = 0;
+  for (const p of ws.people)
+    for (const id of Object.values(p.skillLevels ?? {})) if (id === levelId) n++;
+  return n;
+}
+
+/** Deletes a level; everyone who had it keeps the skill without a level. */
+export function removeExperienceLevel(ws: Workspace, levelId: string): Workspace {
+  const out = structuredClone(ws);
+  out.experienceLevels = out.experienceLevels?.filter((l) => l.id !== levelId);
+  if (out.experienceLevels?.length === 0) delete out.experienceLevels;
+  for (const p of out.people)
+    for (const [skill, id] of Object.entries(p.skillLevels ?? {}))
+      if (id === levelId) dropSkillLevel(p, skill);
+  return out;
+}
+
+/** Per skill: how many holders have each level, in level order (#593). Levels with none left out. */
+export function levelSpread(ws: Workspace, skillId: string): { name: string; n: number }[] {
+  const counts = new Map<string, number>();
+  for (const p of ws.people) {
+    const id = p.skillIds?.includes(skillId) ? p.skillLevels?.[skillId] : undefined;
+    if (id !== undefined) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return (ws.experienceLevels ?? []).flatMap((l) =>
+    counts.has(l.id) ? [{ name: l.name, n: counts.get(l.id)! }] : [],
+  );
 }

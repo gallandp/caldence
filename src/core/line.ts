@@ -1,5 +1,12 @@
 import type { ISODate } from './date';
-import { setUnitLeaders, unitLeaders, type Assignment, type Team, type Workspace } from './model';
+import {
+  setUnitLeaders,
+  unitLeaders,
+  type Assignment,
+  type Person,
+  type Team,
+  type Workspace,
+} from './model';
 import { clamp, covers, dated, pick, setPeriod, today, type Period } from './period';
 import { record } from './record';
 import { validate, type Result } from './validate';
@@ -195,8 +202,10 @@ export function removeDemand(ws: Workspace, teamId: string, demandId: string): W
 export function removeSkill(ws: Workspace, skillId: string): Workspace {
   const out = structuredClone(ws);
   out.skills = out.skills?.filter((s) => s.id !== skillId);
-  for (const p of out.people)
+  for (const p of out.people) {
     if (p.skillIds) p.skillIds = p.skillIds.filter((id) => id !== skillId);
+    dropSkillLevel(p, skillId);
+  }
   for (const t of out.teams)
     for (const d of t.demands ?? []) if (d.skillId === skillId) delete d.skillId;
   return out;
@@ -270,4 +279,11 @@ export function hasLineData(ws: Workspace): boolean {
     (ws.companies?.length ?? 0) > 0 ||
     ws.people.some((p) => p.contractFte !== undefined || (p.skillIds?.length ?? 0) > 0)
   );
+}
+
+/** Takes the experience level of one skill from a person (#593); drops the empty map. */
+export function dropSkillLevel(p: Person, skillId: string): void {
+  if (!p.skillLevels || !(skillId in p.skillLevels)) return;
+  delete p.skillLevels[skillId];
+  if (Object.keys(p.skillLevels).length === 0) delete p.skillLevels;
 }

@@ -239,6 +239,7 @@ export type RowError =
 
 export type Note =
   | { key: 'newSkill'; name: string }
+  | { key: 'newLevel'; name: string }
   | { key: 'newTeam'; name: string }
   | { key: 'newGroup'; name: string }
   | { key: 'newCompany'; name: string }
@@ -359,6 +360,27 @@ export function reviewStaff(
       (u) => nameKey(u.name) === nameKey(name) && (parentId === null || u.parentId === parentId),
     );
   const skillsByName = new Map(out.skills.map((s) => [nameKey(s.name), s] as const));
+  const levelsByName = new Map(
+    (out.experienceLevels ?? []).map((l) => [nameKey(l.name), l] as const),
+  );
+  const newLevel = idMaker('xl', out.experienceLevels ?? []);
+  /**
+   * "Java (Senior)" names the skill Java at level Senior (#593); a skill whose own name has the
+   * brackets wins. An unknown level is added at the end of the levels.
+   */
+  const withLevel = (cell: string, notes: Note[]): { name: string; level?: string } => {
+    const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(cell);
+    if (!m || skillsByName.has(nameKey(cell))) return { name: cell };
+    const levelName = text(m[2]);
+    let level = levelsByName.get(nameKey(levelName));
+    if (!level) {
+      level = { id: newLevel(), name: levelName };
+      out.experienceLevels = [...(out.experienceLevels ?? []), level];
+      levelsByName.set(nameKey(levelName), level);
+      notes.push({ key: 'newLevel', name: levelName });
+    }
+    return { name: text(m[1]), level: level.id };
+  };
   const companiesByName = new Map(out.companies.map((c) => [nameKey(c.name), c] as const));
 
   // People in the file by company + name, and rows by the same key.
@@ -568,7 +590,7 @@ export function reviewStaff(
       }
       companyId = company.id;
     }
-    const skillIds = row.skills.map((name) => {
+    const skillId = (name: string): string => {
       const known = skillsByName.get(nameKey(name));
       if (known) return known.id;
       // A new skill joins the family of the line unit (or of a unit above it); without one, the
@@ -598,7 +620,19 @@ export function reviewStaff(
       created.skills.push(name);
       res.notes.push({ key: 'newSkill', name });
       return skill.id;
-    });
+    };
+    const rowLevels: Record<string, string> = {};
+    const skillIds = [
+      ...new Set(
+        row.skills.map((cell) => {
+          const { name, level } = withLevel(cell, res.notes);
+          const id = skillId(name);
+          if (level !== undefined) rowLevels[id] = level;
+          return id;
+        }),
+      ),
+    ];
+    const hasLevels = Object.keys(rowLevels).length > 0;
 
     if (!target) {
       const p: Person = {
@@ -608,6 +642,7 @@ export function reviewStaff(
         contractFte: row.fte,
       };
       if (skillIds.length > 0) p.skillIds = skillIds;
+      if (hasLevels) p.skillLevels = rowLevels;
       if (companyId !== undefined) p.companyId = companyId;
       out.people.push(p);
       claimed.add(p.id);
@@ -634,10 +669,22 @@ export function reviewStaff(
       target.contractFte = row.fte;
       changed = true;
     }
-    if (!sameSet(target.skillIds, skillIds)) {
+    // A skill written without a level keeps the level it has (#593), so older sheets lose none.
+    const kept = Object.fromEntries(
+      skillIds.flatMap((id) => {
+        const level = rowLevels[id] ?? target.skillLevels?.[id];
+        return level === undefined ? [] : [[id, level]];
+      }),
+    );
+    const sameLevels =
+      Object.keys(kept).length === Object.keys(target.skillLevels ?? {}).length &&
+      Object.entries(kept).every(([id, level]) => target.skillLevels?.[id] === level);
+    if (!sameSet(target.skillIds, skillIds) || !sameLevels) {
       res.notes.push({ key: 'skills' });
       if (skillIds.length > 0) target.skillIds = skillIds;
       else delete target.skillIds;
+      if (Object.keys(kept).length > 0) target.skillLevels = kept;
+      else delete target.skillLevels;
       changed = true;
     }
     res.status = changed ? 'updated' : 'unchanged';

@@ -207,7 +207,12 @@
             <td class="skills">
               <span class="chips">
                 {#each r.person.skillIds ?? [] as s (s)}
-                  <span class="chip">{skillName.get(s)}</span>
+                  {@const lv = r.person.skillLevels?.[s]}
+                  <span class="chip"
+                    >{skillName.get(s)}{#if lv}<span class="level"
+                        >· {ws.experienceLevels?.find((l) => l.id === lv)?.name}</span
+                      >{/if}</span
+                  >
                 {/each}
                 <button
                   type="button"
@@ -624,5 +629,9 @@
     td.empty {
       display: block;
     }
+  }
+  .chip .level {
+    margin-left: 0.25rem;
+    font-weight: 400;
   }
 </style>

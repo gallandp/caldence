@@ -90,6 +90,11 @@ export interface Person {
   /** Contracted share of a full week, 0.1 to 1.0; missing means 1.0. */
   contractFte?: number;
   skillIds?: string[];
+  /**
+   * The person's experience level per skill (#593): skill id -> level id. Only for skills in
+   * `skillIds`; a skill without an entry has no level, as in files before #593.
+   */
+  skillLevels?: Record<string, string>;
   companyId?: string;
   /**
    * Stands for a real person kept in a line file (#333); always with `lineUnitId`. Otherwise a
@@ -312,6 +317,12 @@ export interface Skill {
   familyId: string;
 }
 
+/** An experience level of the line (#593), e.g. "Senior"; its place in the list is its rank. */
+export interface ExperienceLevel {
+  id: string;
+  name: string;
+}
+
 /**
  * The id of a line level (#399, #408): one of `Settings.lineLevels`, by default 'company', 'group'
  * or 'team'. A company level only sits at the top, below the organisation.
@@ -403,6 +414,8 @@ export interface Workspace {
   lineUnits?: LineUnit[];
   skillFamilies?: SkillFamily[];
   skills?: Skill[];
+  /** Experience levels (#593), the same for all skills, lowest first; e.g. Junior, Senior. */
+  experienceLevels?: ExperienceLevel[];
   companies?: Company[];
   assignments?: Assignment[];
   /**

@@ -609,6 +609,7 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
   const skills = named('skills', optList('skills', LIMITS.skills), (o, p) =>
     c.ref(o, 'familyId', p, families),
   );
+  const xLevels = named('experienceLevels', optList('experienceLevels', LIMITS.experienceLevels));
   const companies = named('companies', optList('companies', LIMITS.companies));
 
   const unitList = optList('lineUnits', LIMITS.lineUnits);
@@ -697,6 +698,15 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
         else if (seen.has(id)) c.err(`${p}.skillIds.${j}`, 'error.id.duplicate');
         seen.add(id);
       });
+    }
+    if (o.skillLevels !== undefined) {
+      if (!isObj(o.skillLevels)) c.err(`${p}.skillLevels`, 'error.type');
+      else
+        for (const [skill, level] of Object.entries(o.skillLevels)) {
+          const held = Array.isArray(o.skillIds) && o.skillIds.includes(skill);
+          if (!held || !isStr(level) || !xLevels.has(level))
+            c.err(`${p}.skillLevels.${skill}`, 'error.ref.unknown');
+        }
     }
   });
 
