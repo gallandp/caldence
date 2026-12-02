@@ -1603,7 +1603,7 @@
   "line.detail.overbooked": "Overbooked: {fte} FTE more committed than the contract provides.",
   "line.detail.name": "Name",
   "line.detail.delete": "Delete person",
-  "line.detail.delete.message": "{name} is not in any {teams}; the person is removed with skills and line data. You can undo this.",
+  "line.detail.delete.message": "{name} is not in any {teams}. The person is removed with skills and line data. You can undo this.",
   "line.detail.nameRequired": "Enter a name.",
   "line.detail.contract": "Contract (FTE)",
   "line.detail.unit": "Line unit",

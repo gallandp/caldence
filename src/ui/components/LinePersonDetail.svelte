@@ -44,10 +44,13 @@
 
   function onName(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
-    if (input.value.trim() === '') {
+    const name = input.value.trim();
+    if (name === '') {
       error = 'line.detail.nameRequired';
+      input.value = row.person.name;
       return;
     }
+    if (name === row.person.name) return;
     set({ name: input.value });
   }
 

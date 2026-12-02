@@ -1603,7 +1603,7 @@
   "line.detail.overbooked": "Überbucht: {fte} FTE mehr zugesagt, als der Vertrag hergibt.",
   "line.detail.name": "Name",
   "line.detail.delete": "Person löschen",
-  "line.detail.delete.message": "{name} ist in keinem {teams}; die Person wird mit Skills und Linien-Daten entfernt. Rückgängig machen ist möglich.",
+  "line.detail.delete.message": "{name} gehört zu keinen {teams}. Die Person wird mit Skills und Linien-Daten entfernt. Rückgängig machen ist möglich.",
   "line.detail.nameRequired": "Bitte einen Namen eingeben.",
   "line.detail.contract": "Vertrag (FTE)",
   "line.detail.unit": "Linieneinheit",
