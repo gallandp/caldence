@@ -1498,7 +1498,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin: 0.25rem 0 0.125rem;
+    margin: 0.25rem 0 0.5rem;
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 0.875rem;
@@ -1519,7 +1519,8 @@
     width: fit-content;
     max-width: 100%;
     min-height: var(--back-height);
-    margin: 1rem 0 0;
+    /* The head gap above already separates it from the file bar; room below keeps it off the eyebrow. */
+    margin: 0 0 1rem;
     padding: 0 1rem;
     border: 1px solid var(--border);
     border-radius: 999px;
