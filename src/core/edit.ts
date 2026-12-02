@@ -1,3 +1,4 @@
+import { teamsBelow } from './productLevels';
 import { mondayOf, type ISODate } from './date';
 import {
   areaAsTeam,
@@ -297,13 +298,13 @@ export function duplicateTeam(ws: Workspace, teamId: string, name: string): [Wor
   const copy: Team = { ...structuredClone(src), id, name };
   const out = { ...structuredClone(ws), teams: [...structuredClone(ws.teams), copy] };
   // The copy joins the area of its source, with the same role links (#338).
-  for (const a of out.areas)
-    if (a.teamIds.includes(teamId)) {
-      a.teamIds.push(id);
-      const links = (a.roleLinks ?? []).filter((l) => l.teamId === teamId);
-      if (links.length > 0)
-        a.roleLinks = [...a.roleLinks!, ...links.map((l) => ({ ...l, teamId: id }))];
-    }
+  // Areas above it keep their links to the source for the copy too (#584).
+  for (const a of out.areas) {
+    if (a.teamIds.includes(teamId)) a.teamIds.push(id);
+    const links = (a.roleLinks ?? []).filter((l) => l.teamId === teamId);
+    if (links.length > 0)
+      a.roleLinks = [...a.roleLinks!, ...links.map((l) => ({ ...l, teamId: id }))];
+  }
   return [out, id];
 }
 
@@ -316,13 +317,15 @@ export function removeTeam(ws: Workspace, teamId: string): Workspace {
   return syncAssignments(out);
 }
 
-/** Removes role links whose team left the area or that link a role to itself (#338). */
-function dropStaleLinks(ws: Workspace): void {
+/**
+ * Removes role links whose team is no longer below the area (#338, #584: nested areas count) or
+ * that link a role to itself.
+ */
+export function dropStaleLinks(ws: Workspace): void {
   for (const a of ws.areas) {
     if (!a.roleLinks) continue;
-    a.roleLinks = a.roleLinks.filter(
-      (l) => a.teamIds.includes(l.teamId) && l.roleId !== l.teamRoleId,
-    );
+    const below = new Set(teamsBelow(ws, a));
+    a.roleLinks = a.roleLinks.filter((l) => below.has(l.teamId) && l.roleId !== l.teamRoleId);
     if (a.roleLinks.length === 0) delete a.roleLinks;
   }
 }
@@ -486,6 +489,7 @@ export function removeArea(ws: Workspace, areaId: string): Workspace {
       if (gone?.parentId === undefined) delete a.parentId;
       else a.parentId = gone.parentId;
     }
+  dropStaleLinks(out);
   return out;
 }
 

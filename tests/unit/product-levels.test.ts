@@ -223,3 +223,31 @@ describe('teamsBelow cache (#541)', () => {
     expect(teamsBelow(ws, pf)).not.toContain('t2');
   });
 });
+
+describe('role links into nested areas (#584)', () => {
+  function linked() {
+    const ws = nested();
+    ws.roles.push({ id: 'r-dev', name: 'Developer', colour: '#555555' });
+    ws.teams[0]!.members.push({ personId: 'p1', roleId: 'r-dev' });
+    ws.areas[0]!.roleLinks = [{ teamId: ws.teams[0]!.id, roleId: 'r1', teamRoleId: 'r-dev' }];
+    return ws;
+  }
+
+  it('an upper area links a role of a team in an area below it', () => {
+    const ws = linked();
+    const v = validate(ws);
+    expect(v.ok ? [] : v.errors).toEqual([]);
+    expect(holders(ws, 'pf', { roleId: 'r1', fromTeams: true, share: 1 })).toContain('p1');
+  });
+
+  it('a link to a team outside the area is refused', () => {
+    const ws = linked();
+    ws.areas[1]!.roleLinks = [{ teamId: 't3', roleId: 'r1', teamRoleId: 'r-dev' }];
+    expect(validate(ws).ok).toBe(false);
+  });
+
+  it('moving the nested area out drops the link', () => {
+    const r = setAreaParent(linked(), 'tr', undefined);
+    expect(r.ok && r.value.areas[0]!.roleLinks).toBeFalsy();
+  });
+});
