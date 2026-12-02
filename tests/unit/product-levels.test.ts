@@ -206,3 +206,20 @@ describe('templates into an upper level (#541)', () => {
     expect(train.members).toEqual([]);
   });
 });
+
+describe('teamsBelow cache (#541)', () => {
+  it('notices edits in place anywhere in the area list', () => {
+    const ws = nested();
+    const pf = ws.areas[0]!;
+    expect(teamsBelow(ws, pf).length).toBe(3);
+    ws.areas.push(area('x', 'Extra', ['tx']));
+    ws.teams.push({ ...structuredClone(ws.teams[0]!), id: 'tx', name: 'X' });
+    expect(teamsBelow(ws, pf)).not.toContain('tx');
+    ws.areas[2]!.parentId = 'pf';
+    expect(teamsBelow(ws, pf)).toContain('tx');
+    ws.areas[2]!.teamIds.push('t9');
+    expect(teamsBelow(ws, pf)).toContain('t9');
+    ws.areas[1] = { ...ws.areas[1]!, teamIds: ['t1'] };
+    expect(teamsBelow(ws, pf)).not.toContain('t2');
+  });
+});

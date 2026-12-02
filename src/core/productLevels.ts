@@ -78,8 +78,38 @@ export function areaSubtree(ws: Pick<Workspace, 'areas'>, area: Area): Area[] {
  */
 export function teamsBelow(ws: Pick<Workspace, 'areas'>, area: Area): string[] {
   if (!ws.areas.some((a) => a.parentId === area.id)) return area.teamIds;
-  return [...new Set(areaSubtree(ws, area).flatMap((a) => a.teamIds))];
+  // Views ask this thousands of times per update (holders, scopes): kept per area list and
+  // checked against a snapshot of every area (object, parent, team list and its length), so an
+  // edit in place anywhere in the list is noticed too.
+  let byArea = belowCache.get(ws.areas);
+  if (!byArea) belowCache.set(ws.areas, (byArea = new Map()));
+  const known = byArea.get(area.id);
+  if (known && sameSnapshot(ws.areas, known.snap)) return known.ids;
+  const ids = [...new Set(areaSubtree(ws, area).flatMap((a) => a.teamIds))];
+  byArea.set(area.id, { snap: snapshot(ws.areas), ids });
+  return ids;
 }
+
+type Snap = { area: Area; parentId: string | undefined; teamIds: string[]; count: number }[];
+const snapshot = (areas: Area[]): Snap =>
+  areas.map((a) => ({
+    area: a,
+    parentId: a.parentId,
+    teamIds: a.teamIds,
+    count: a.teamIds.length,
+  }));
+const sameSnapshot = (areas: Area[], snap: Snap): boolean =>
+  areas.length === snap.length &&
+  areas.every((a, i) => {
+    const s = snap[i]!;
+    return (
+      s.area === a &&
+      s.parentId === a.parentId &&
+      s.teamIds === a.teamIds &&
+      s.count === a.teamIds.length
+    );
+  });
+const belowCache = new WeakMap<Area[], Map<string, { snap: Snap; ids: string[] }>>();
 
 /** The areas a team sits in, nearest first: its area and the areas above it. */
 export function teamAreas(ws: Pick<Workspace, 'areas'>, teamId: string): Area[] {
