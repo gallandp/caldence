@@ -39,17 +39,27 @@ export function addLineUnit(
 
 /**
  * The person named as a unit's manager (#578): someone already in the file with that name
- * (ignoring case and spaces) is reused, otherwise a new person joins `unitId`. Blank → no one.
+ * (ignoring case and extra spaces) is reused, otherwise a new person joins `unitId`. Blank → no
+ * one. `currentId` keeps today's manager while their name stays, even if someone shares it.
  */
 export function managerByName(
   ws: Workspace,
   name: string,
   unitId: string,
+  currentId?: string,
 ): [Workspace, string | undefined] {
-  const key = name.trim().toLowerCase();
+  const key = personKey(name);
   if (key === '') return [ws, undefined];
-  const known = ws.people.find((p) => p.name.trim().toLowerCase() === key);
-  return known ? [ws, known.id] : addItem(ws, 'people', { name: name.trim(), lineUnitId: unitId });
+  const known =
+    ws.people.find((p) => p.id === currentId && personKey(p.name) === key) ??
+    ws.people.find((p) => personKey(p.name) === key);
+  const clean = name.trim().replace(/\s+/g, ' ');
+  return known ? [ws, known.id] : addItem(ws, 'people', { name: clean, lineUnitId: unitId });
+}
+
+/** A person's name for matching: case and extra spaces do not count. */
+export function personKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 /** Changes a line unit; `null` clears a field (top level, no manager, no skill family). */

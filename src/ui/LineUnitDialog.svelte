@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { addLineUnit, managerByName, updateLineUnit } from '../core/lineEdit';
+  import { addLineUnit, managerByName, personKey, updateLineUnit } from '../core/lineEdit';
   import {
     groupLineLevel,
     isCompanyLevel,
@@ -69,8 +69,7 @@
   );
   const families = $derived($workspace.skillFamilies ?? []);
   const newManager = $derived(
-    managerName.trim() !== '' &&
-      !people.some((p) => p.name.trim().toLowerCase() === managerName.trim().toLowerCase()),
+    managerName.trim() !== '' && !people.some((p) => personKey(p.name) === personKey(managerName)),
   );
 
   /** Opens the dialog for `of`, or to add a unit below `under`. */
@@ -112,7 +111,12 @@
     let newId: string | undefined;
     const result = workspace.apply((ws) => {
       if (target) {
-        const [withManager, managerPersonId] = managerByName(ws, managerName, target.id);
+        const [withManager, managerPersonId] = managerByName(
+          ws,
+          managerName,
+          target.id,
+          target.managerPersonId,
+        );
         return updateLineUnit(withManager, target.id, {
           name,
           ...patch,
@@ -198,15 +202,15 @@
         autocomplete="off"
         placeholder={$t('line.unit.manager.placeholder')}
         bind:value={managerName}
+        maxlength="200"
         aria-describedby="{uid}-manager-hint"
       />
       <datalist id="{uid}-people">
         {#each people as p (p.id)}<option value={p.name}></option>{/each}
       </datalist>
-      <p class="hint" id="{uid}-manager-hint" aria-live="polite">
-        {newManager
-          ? $t('line.unit.manager.new', { name: managerName.trim() })
-          : $t('line.unit.manager.hint')}
+      <p class="hint" id="{uid}-manager-hint">{$t('line.unit.manager.hint')}</p>
+      <p class="hint" role="status">
+        {newManager ? $t('line.unit.manager.new', { name: managerName.trim() }) : ''}
       </p>
     </div>
     <div class="field">
