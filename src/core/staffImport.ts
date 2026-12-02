@@ -269,7 +269,9 @@ export interface StaffReview {
   counts: Record<'new' | 'unchanged' | 'updated' | 'error' | 'choose' | 'skipped', number>;
   created: { skills: string[]; companies: string[]; units: string[] };
   /** Limits of the file the import would exceed; the import is refused then. */
-  limits: ('people' | 'skills' | 'skillFamilies' | 'companies' | 'lineUnits')[];
+  limits: (
+    'people' | 'skills' | 'experienceLevels' | 'skillFamilies' | 'companies' | 'lineUnits'
+  )[];
 }
 
 export interface ImportNames {
@@ -372,6 +374,7 @@ export function reviewStaff(
     const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(cell);
     if (!m || skillsByName.has(nameKey(cell))) return { name: cell };
     const levelName = text(m[2]);
+    if (levelName === '') return { name: cell };
     let level = levelsByName.get(nameKey(levelName));
     if (!level) {
       level = { id: newLevel(), name: levelName };
@@ -695,6 +698,8 @@ export function reviewStaff(
   const limits: StaffReview['limits'] = [];
   if (out.people.length > LIMITS.people) limits.push('people');
   if (out.skills.length > LIMITS.skills) limits.push('skills');
+  if ((out.experienceLevels?.length ?? 0) > LIMITS.experienceLevels)
+    limits.push('experienceLevels');
   if (out.skillFamilies.length > LIMITS.skillFamilies) limits.push('skillFamilies');
   if (out.companies.length > LIMITS.companies) limits.push('companies');
   if (out.lineUnits.length > LIMITS.lineUnits) limits.push('lineUnits');

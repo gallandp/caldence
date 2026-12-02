@@ -2071,5 +2071,6 @@
   "line.skill.noLevel": "Keine Stufe",
   "line.skills.holders.level": "Stufe von {name}",
   "line.skills.holders.levelAll": "Stufe für alle angehakten",
-  "line.skills.holders.keep": "Unverändert lassen"
+  "line.skills.holders.keep": "Unverändert lassen",
+  "staff.limit.experienceLevels": "Mit diesem Import hätte die Datei mehr als {n} Erfahrungsstufen."
 }

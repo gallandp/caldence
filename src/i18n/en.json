@@ -2071,5 +2071,6 @@
   "line.skill.noLevel": "No level",
   "line.skills.holders.level": "Level of {name}",
   "line.skills.holders.levelAll": "Level for all ticked",
-  "line.skills.holders.keep": "Keep as is"
+  "line.skills.holders.keep": "Keep as is",
+  "staff.limit.experienceLevels": "With this import the file would have more than {n} experience levels."
 }
