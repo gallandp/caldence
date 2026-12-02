@@ -1,3 +1,4 @@
+import { areaSubtree, teamsBelow } from './productLevels';
 import { unitCostSummary, meetingCost, type UnfilledRole } from './cost';
 import { capacity, occurrencesPerWeek } from './load';
 import {
@@ -150,7 +151,8 @@ export function areaCosts(
   area: Area,
   rate?: number,
 ): AreaCosts {
-  const teams = ws.teams.filter((t) => area.teamIds.includes(t.id));
+  const below = new Set(teamsBelow(ws, area));
+  const teams = ws.teams.filter((t) => below.has(t.id));
   const invited = new Set<string>();
   const teamRows = teams.map((t) => {
     const people = [...new Set(t.members.map((m) => m.personId))];
@@ -209,7 +211,12 @@ export function meetingCosts(
   area: Area,
   rate: number,
 ): CostlyMeeting[] {
-  const units = [...ws.teams.filter((t) => area.teamIds.includes(t.id)), areaAsTeam(area)];
+  // The area's own meetings, the teams' and those of the areas below it (#541).
+  const below = new Set(teamsBelow(ws, area));
+  const units = [
+    ...ws.teams.filter((t) => below.has(t.id)),
+    ...areaSubtree(ws, area).map(areaAsTeam),
+  ];
   const list: CostlyMeeting[] = [];
   for (const unit of units) {
     const horizon = new Map<string, number>();
