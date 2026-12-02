@@ -34,6 +34,7 @@
     name = '';
     contract = '1';
     error = '';
+    errorArgs = {};
     await tick();
     dialog?.showModal();
   }
@@ -50,22 +51,26 @@
       return;
     }
     // One person pool (#561): a name the file already has means that person, not a second one.
-    if (personId === NEW) {
-      const same = $workspace.people.find((p) => nameKey(p.name) === nameKey(name));
-      if (same && same.lineUnitId !== undefined) {
+    let target = personId;
+    if (target === NEW) {
+      const key = nameKey(name);
+      const units = new Set([ORG_UNIT, ...($workspace.lineUnits ?? []).map((u) => u.id)]);
+      const same = $workspace.people.filter((p) => nameKey(p.name) === key);
+      const unplaced = same.find((p) => p.lineUnitId === undefined || !units.has(p.lineUnitId));
+      const placed = same[0];
+      if (unplaced) target = unplaced.id;
+      else if (placed) {
         const unitName =
-          same.lineUnitId === ORG_UNIT
+          placed.lineUnitId === ORG_UNIT
             ? lineRootName($workspace, $levels.org)
-            : ($workspace.lineUnits?.find((u) => u.id === same.lineUnitId)?.name ?? '');
-        errorArgs = { name: same.name, unit: unitName };
+            : ($workspace.lineUnits?.find((u) => u.id === placed.lineUnitId)?.name ?? '');
+        errorArgs = { name: placed.name, unit: unitName };
         error = 'line.person.add.taken';
         return;
       }
-      if (same) personId = same.id;
     }
     const fields = { lineUnitId: unit.id, contractFte: fte === 1 ? null : fte };
     const result = workspace.apply((ws) => {
-      let target = personId;
       let next: Workspace = ws;
       if (target === NEW) [next, target] = addItem(ws, 'people', { name: name.trim() });
       return updateLinePerson(next, target, fields);
