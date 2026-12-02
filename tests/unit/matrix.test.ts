@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import valid from '../fixtures/valid-workspace.json';
 import { lineSelection, ORG_UNIT, type Team, type Workspace } from '../../src/core/model';
-import { buildMatrix, cellPeople, matrixWorld } from '../../src/core/matrix';
+import {
+  buildMatrix,
+  cellPeople,
+  groupMatrixRows,
+  matrixWorld,
+  rowGroupLevels,
+} from '../../src/core/matrix';
 import { lineExampleWorkspace } from '../../src/data/examples/line-example';
 
 /**
@@ -187,5 +193,32 @@ describe('buildMatrix edge cases (#396 review)', () => {
     ws.teams[2]!.memberHours = { p5: 0 };
     const m = buildMatrix(ws, 't3', 'product');
     expect(m.rows).toEqual([]);
+  });
+});
+
+describe('groupMatrixRows (#542)', () => {
+  it('offers every line level above the lowest one', () => {
+    expect(rowGroupLevels(lined()).map((l) => l.id)).toEqual(['company', 'group']);
+  });
+
+  it('groups line teams under their unit on the chosen level, the rest under "Other"', () => {
+    const ws = lined();
+    ws.lineUnits!.push(
+      { id: 'g2', name: 'Selvara' },
+      { id: 'l3', name: 'Lager', parentId: 'g2' },
+      { id: 'l4', name: 'Solo' },
+    );
+    ws.people.push(
+      { id: 'p6', name: 'Nia', lineUnitId: 'l3' },
+      { id: 'p7', name: 'Oli', lineUnitId: 'l4' },
+    );
+    const m = buildMatrix(ws, lineSelection(ORG_UNIT), 'line');
+    const groups = groupMatrixRows(ws, m.rows, 'group');
+    expect(groups.map((g) => g.unit?.id ?? null)).toEqual(['g1', 'g2', null]);
+    expect(groups.map((g) => g.rows.map((r) => r.unit.id))).toEqual([['l1', 'l2'], ['l3'], ['l4']]);
+    // No unit on that level: everything is "Other", in the same order.
+    const none = groupMatrixRows(ws, m.rows, 'company');
+    expect(none.map((g) => g.unit)).toEqual([undefined]);
+    expect(none[0]!.rows).toEqual(m.rows);
   });
 });

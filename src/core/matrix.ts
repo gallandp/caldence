@@ -1,6 +1,8 @@
 import { openOver } from './demand';
 import { areaLevel, teamAreas, teamsBelow } from './productLevels';
 import { freeFte } from './line';
+import { lowestLineLevel, lineLevels } from './lineLevels';
+import { lineKind } from './lineStaff';
 import { today } from './period';
 import {
   ORG_UNIT,
@@ -269,6 +271,45 @@ export function buildMatrix(
     noLine,
     hasDemand: columns.some((c) => c.open !== undefined),
   };
+}
+
+/** Rows under one unit of the chosen level (#542); `unit` undefined for "Other". */
+export interface MatrixRowGroup {
+  unit: LineUnit | undefined;
+  rows: MatrixRow[];
+}
+
+/** The levels the rows can be grouped by: every line level above the lowest one (#542). */
+export const rowGroupLevels = (ws: Workspace) =>
+  lineLevels(ws.settings).filter((l) => l.id !== lowestLineLevel(ws.settings));
+
+/**
+ * The matrix rows grouped by the unit on the given line level (#542): a row belongs to the unit of
+ * that level in its path (or itself). Groups keep the rows' tree order; rows without a unit on the
+ * level (and the line root) go into a last group without a unit.
+ */
+export function groupMatrixRows(ws: Workspace, rows: MatrixRow[], level: string): MatrixRowGroup[] {
+  const groups: MatrixRowGroup[] = [];
+  const byId = new Map<string, MatrixRowGroup>();
+  const other: MatrixRowGroup = { unit: undefined, rows: [] };
+  for (const row of rows) {
+    const unit =
+      row.unit.id === ORG_UNIT
+        ? undefined
+        : [...row.path, row.unit].find((u) => u.id !== ORG_UNIT && lineKind(ws, u.id) === level);
+    if (!unit) {
+      other.rows.push(row);
+      continue;
+    }
+    let g = byId.get(unit.id);
+    if (!g) {
+      byId.set(unit.id, (g = { unit, rows: [] }));
+      groups.push(g);
+    }
+    g.rows.push(row);
+  }
+  if (other.rows.length > 0) groups.push(other);
+  return groups;
 }
 
 export interface CellPerson {

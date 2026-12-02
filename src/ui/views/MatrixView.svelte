@@ -3,9 +3,12 @@
   import {
     buildMatrix,
     cellPeople,
+    groupMatrixRows,
+    rowGroupLevels,
     type CellPerson,
     type MatrixColumn,
     type MatrixPerson,
+    type MatrixRow,
     type MatrixWorld,
   } from '../../core/matrix';
   import {
@@ -18,8 +21,9 @@
   } from '../../core/model';
   import { formatNumber, levels, locale, translate as t } from '../../i18n';
   import { areaLevels } from '../../core/productLevels';
-  import { productLevelWord } from '../../i18n/levels';
+  import { lineLevelWord, productLevelWord } from '../../i18n/levels';
   import { matrixColumns, setMatrixColumns } from '../state/matrixColumns';
+  import { matrixGroup, setMatrixGroup } from '../state/matrixGroup';
   import { presenting } from '../state/present';
   import { workspace } from '../state/workspace';
 
@@ -62,6 +66,12 @@
     [...m.rows, ...(m.noLine ? [m.noLine] : [])].every((r) =>
       Object.values(r.cells).every((v) => v <= 0),
     ),
+  );
+  /** The levels the rows can be grouped by, and the chosen one if this file has it (#542). */
+  const groupLevels = $derived(rowGroupLevels(ws));
+  const groupBy = $derived(groupLevels.some((l) => l.id === $matrixGroup) ? $matrixGroup : '');
+  const rowGroups = $derived(
+    groupBy ? groupMatrixRows(ws, m.rows, groupBy) : [{ unit: undefined, rows: m.rows }],
   );
   const peopleCount = $derived(m.rows.reduce((n, r) => n + r.people.length, 0));
 
@@ -196,6 +206,61 @@
   {/each}
 {/snippet}
 
+{#snippet unitRow(row: MatrixRow)}
+  {@const open = isOpen(row.unit.id)}
+  <tr class="unit">
+    <th scope="row">
+      <span class="row-head">
+        {#if !$presenting}
+          <button
+            type="button"
+            class="disclose"
+            aria-expanded={open}
+            aria-label={$t(open ? 'matrix.fold' : 'matrix.unfold', {
+              name: row.unit.name,
+            })}
+            onclick={() => (opened = { ...opened, [row.unit.id]: !open })}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" class:turned={open}
+              ><path d="M6 3.5 10.5 8 6 12.5" /></svg
+            >
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="link unit-name"
+          onclick={() => onOpen(lineSelection(row.unit.id))}>{row.unit.name}</button
+        >
+        {#if row.path.length > 0}
+          <!-- The line above; beyond two units only the direct one, the full path on
+               hover and for screen readers (#408). -->
+          {@const full = row.path.map((u) => u.name).join(' › ')}
+          {#if row.path.length > 2}
+            <span class="group-name" title={full}
+              ><span aria-hidden="true">… › {row.path.at(-1)!.name}</span><span class="sr-only"
+                >{full}</span
+              ></span
+            >
+          {:else}
+            <span class="group-name">{full}</span>
+          {/if}
+        {/if}
+      </span>
+    </th>
+    {@render cells(row.unit.name, row.cells, row.people, true)}
+    <td class="num free">{@render free(row.free)}</td>
+  </tr>
+  {#if open}
+    {#each row.people as p (p.person.id)}
+      <tr class="person">
+        <th scope="row"><span class="person-name">{p.person.name}</span></th>
+        {@render cells(p.person.name, p.cells, [p], true)}
+        <td class="num">{@render free(p.free)}</td>
+      </tr>
+    {/each}
+  {/if}
+{/snippet}
+
 {#snippet free(n: number)}
   {#if n < 0}
     <span class="over">{signed(n)} <span class="over-text">{$t('line.overbooked')}</span></span>
@@ -236,6 +301,17 @@
           onchange={(e) => setAll(e.currentTarget.checked)}
         />
         {$t('matrix.people')}
+      </label>
+    {/if}
+    {#if groupLevels.length > 0 && m.rows.length > 0}
+      <label class="group-by">
+        {$t('matrix.groupBy')}
+        <select value={groupBy} onchange={(e) => setMatrixGroup(e.currentTarget.value)}>
+          <option value="">{$t('matrix.groupBy.none')}</option>
+          {#each groupLevels as l (l.id)}
+            <option value={l.id}>{lineLevelWord($levels, l.id)}</option>
+          {/each}
+        </select>
       </label>
     {/if}
     {#if columnLevels.length > 1}
@@ -280,60 +356,25 @@
           </tr>
         </thead>
         <tbody>
-          {#each m.rows as row (row.unit.id)}
-            {@const open = isOpen(row.unit.id)}
-            <tr class="unit">
-              <th scope="row">
-                <span class="row-head">
-                  {#if !$presenting}
-                    <button
-                      type="button"
-                      class="disclose"
-                      aria-expanded={open}
-                      aria-label={$t(open ? 'matrix.fold' : 'matrix.unfold', {
-                        name: row.unit.name,
-                      })}
-                      onclick={() => (opened = { ...opened, [row.unit.id]: !open })}
-                    >
-                      <svg viewBox="0 0 16 16" aria-hidden="true" class:turned={open}
-                        ><path d="M6 3.5 10.5 8 6 12.5" /></svg
-                      >
-                    </button>
-                  {/if}
-                  <button
-                    type="button"
-                    class="link unit-name"
-                    onclick={() => onOpen(lineSelection(row.unit.id))}>{row.unit.name}</button
-                  >
-                  {#if row.path.length > 0}
-                    <!-- The line above; beyond two units only the direct one, the full path on
-                         hover and for screen readers (#408). -->
-                    {@const full = row.path.map((u) => u.name).join(' › ')}
-                    {#if row.path.length > 2}
-                      <span class="group-name" title={full}
-                        ><span aria-hidden="true">… › {row.path.at(-1)!.name}</span><span
-                          class="sr-only">{full}</span
-                        ></span
-                      >
-                    {:else}
-                      <span class="group-name">{full}</span>
-                    {/if}
-                  {/if}
-                </span>
-              </th>
-              {@render cells(row.unit.name, row.cells, row.people, true)}
-              <td class="num free">{@render free(row.free)}</td>
-            </tr>
-            {#if open}
-              {#each row.people as p (p.person.id)}
-                <tr class="person">
-                  <th scope="row"><span class="person-name">{p.person.name}</span></th>
-                  {@render cells(p.person.name, p.cells, [p], true)}
-                  <td class="num">{@render free(p.free)}</td>
-                </tr>
-              {/each}
+          {#each rowGroups as g (g.unit?.id ?? '@other')}
+            {#if groupBy}
+              <tr class="row-group">
+                <th scope="rowgroup" colspan={m.columns.length + 2}>
+                  <span class="row-group-name">{g.unit?.name ?? $t('matrix.group.other')}</span>
+                </th>
+              </tr>
             {/if}
+            {#each g.rows as row (row.unit.id)}
+              {@render unitRow(row)}
+            {/each}
           {/each}
+          {#if m.noLine && groupBy}
+            <tr class="row-group">
+              <th scope="rowgroup" colspan={m.columns.length + 2}>
+                <span class="row-group-name">{$t('matrix.noLine')}</span>
+              </th>
+            </tr>
+          {/if}
           {#if m.noLine}
             <tr class="unit no-line">
               <th scope="row">
@@ -444,7 +485,8 @@
   .units {
     font-size: 0.85rem;
   }
-  .toggle {
+  .toggle,
+  .group-by {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -529,6 +571,25 @@
   }
   tr.unit > th {
     font-weight: 600;
+  }
+  /* A group header (#542): its name stays in view while the products scroll. */
+  tr.row-group > th {
+    position: static;
+    max-width: none;
+    overflow: visible;
+    padding-top: 0.9rem;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 700;
+  }
+  .row-group-name {
+    display: inline-block;
+    max-width: min(18rem, 80vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    position: sticky;
+    left: 0.6rem;
   }
   .row-head {
     display: flex;
