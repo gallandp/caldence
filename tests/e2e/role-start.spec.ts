@@ -27,6 +27,41 @@ test('every role card says what it sets up', async ({ page }) => {
   );
 });
 
+test('a line manager sets up a line without line teams (#567)', async ({ page }) => {
+  await calendar(page).getByRole('button', { name: 'Line management' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Set up line teams' });
+  await dialog.getByLabel('Name of the line').fill('Nordlicht Group');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toBeHidden();
+  const worlds = page.getByRole('radiogroup', { name: 'World' });
+  await expect(worlds.getByRole('radio', { name: 'Line' })).toHaveAttribute('aria-checked', 'true');
+  // Still a line after reload, not the start screen.
+  // Wait until autosave stored the line, or the reload aborts the write.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string | null>((resolve) => {
+            const req = indexedDB.open('caldence-v2', 1);
+            req.onerror = () => resolve(null);
+            req.onsuccess = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains('autosave')) return resolve(null);
+              const get = db.transaction('autosave').objectStore('autosave').get('current');
+              get.onsuccess = () =>
+                resolve((get.result as { ws?: { lineName?: string } })?.ws?.lineName ?? null);
+              get.onerror = () => resolve(null);
+            };
+          }),
+      ),
+    )
+    .toBe('Nordlicht Group');
+  await page.reload();
+  await expect(worlds.getByRole('radio', { name: 'Line' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Line management' })).toHaveCount(0);
+});
+
 test('a line manager sets up line teams and lands on their page', async ({ page }) => {
   await calendar(page).getByRole('button', { name: 'Line management' }).click();
   const dialog = page.getByRole('dialog', { name: 'Set up line teams' });
@@ -41,10 +76,12 @@ test('a line manager sets up line teams and lands on their page', async ({ page 
   );
   await expect(dialog.getByLabel('Line teams')).toHaveAttribute('placeholder', /^e\.g\. /);
   await expect(dialog.getByLabel('Line teams')).toHaveValue('');
-  // At least one line team.
+  // A line needs a name or at least one line team (#567).
   await dialog.getByRole('button', { name: 'Next' }).click();
-  await expect(dialog.getByLabel('Line teams')).toBeFocused();
-  await expect(dialog.getByText('Please enter at least one name.')).toBeVisible();
+  await expect(dialog.getByLabel('Name of the line')).toBeFocused();
+  await expect(
+    dialog.getByText('Please enter a name for the line or at least one line team.'),
+  ).toBeVisible();
   expect((await axe(page)).violations).toEqual([]);
   await dialog.getByLabel('Name of the line').fill('Nordlicht Group');
   await dialog.getByLabel('Specialist group above them').fill('Engineering');
