@@ -19,6 +19,7 @@
   import LineTree from '../components/LineTree.svelte';
   import StaffingBoard from '../components/StaffingBoard.svelte';
   import LineProducts from '../components/LineProducts.svelte';
+  import LineTimeline from '../components/LineTimeline.svelte';
   import { presenting } from '../state/present';
   import { index, workspace } from '../state/workspace';
   import { LINE_ICON } from '../viewIcons';
@@ -150,6 +151,7 @@
   {/if}
   {#if page === 'overview' && !group && !empty}
     <LineProducts {unit} {onOpen} />
+    {#if rows.length > 0}<LineTimeline {unit} />{/if}
   {:else if page === 'people' && showStaff}
     <section aria-label={$t('view.people')}>
       <LineStaff rows={staff} {unit} lineColumn={group} {onOpenPrivacy} />

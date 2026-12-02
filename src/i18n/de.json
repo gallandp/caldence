@@ -1989,5 +1989,19 @@
   "xlsx.col.committedFte": "Zugesagt (FTE)",
   "xlsx.col.from": "Von",
   "xlsx.col.to": "Bis",
-  "demand.period.ended": "{period} · abgelaufen"
+  "demand.period.ended": "{period} · abgelaufen",
+  "line.timeline.title": "Zeitplan",
+  "line.timeline.hint": "Pro Person die Zeiträume ihrer Zuordnungen. Das Band darunter zeigt freie Lücken und Überbuchung; Details beim Zeigen oder in der Liste.",
+  "line.timeline.zoom": "Zeitraum",
+  "line.timeline.quarter": "Quartal",
+  "line.timeline.year": "Planungszeitraum",
+  "line.timeline.today": "Heute",
+  "line.timeline.overKey": "überbucht",
+  "line.timeline.bar": "{team} · {fte}",
+  "line.timeline.free": "{period}: {fte} FTE frei",
+  "line.timeline.over": "{period}: überbucht um {fte} FTE",
+  "line.timeline.person": "Person {n}",
+  "line.timeline.list": "Als Liste zeigen",
+  "line.timeline.empty": "Hier gehört noch niemand dazu.",
+  "assign.period": "Zeitraum der Zuordnung (leer: wie der Bedarf)"
 }

@@ -43,12 +43,24 @@
    * Where the commitment would count (#563): from today or the demand's later start to its end,
    * open-ended without one, so assignments that start later are not overbooked by it.
    */
+  // svelte-ignore state_referenced_locally
+  let from = $state(demand.from ?? '');
+  // svelte-ignore state_referenced_locally
+  let to = $state(demand.to ?? '');
+  /** The assignment's own period (#563, #564): narrower than the demand's, never wider. */
+  const period = $derived.by((): Period => {
+    const p: Period = {};
+    if (from !== '') p.from = from;
+    if (to !== '') p.to = to;
+    return p;
+  });
+  const badPeriod = $derived(from !== '' && to !== '' && to < from);
   const within = $derived.by(() => {
     const now = today();
-    const out: Period = {
-      from: demand.from !== undefined && demand.from > now ? demand.from : now,
-    };
-    if (demand.to !== undefined) out.to = demand.to;
+    const start = period.from ?? demand.from;
+    const out: Period = { from: start !== undefined && start > now ? start : now };
+    const end = period.to ?? demand.to;
+    if (end !== undefined) out.to = end;
     return out;
   });
 
@@ -86,7 +98,9 @@
   /** The open demand, but no more than the person has free. */
   const suggested = $derived(Math.max(0.1, Math.min(open > 0 ? open : 0.1, max)));
   const amount = $derived(value ?? suggested);
-  const valid = $derived(Number.isFinite(amount) && amount >= 0.1 && amount <= max + 1e-9);
+  const valid = $derived(
+    !badPeriod && Number.isFinite(amount) && amount >= 0.1 && amount <= max + 1e-9,
+  );
   const step = (d: number) =>
     (value = tenth(
       Math.min(max, Math.max(0.1, (Number.isFinite(amount) ? amount : suggested) + d)),
@@ -94,7 +108,13 @@
 
   const candidate = $derived.by((): Workspace | undefined => {
     if (!personId || !valid) return undefined;
-    const r = assign(ws, { personId, teamId: team.id, demandId: demand.id, fte: tenth(amount) });
+    const r = assign(ws, {
+      personId,
+      teamId: team.id,
+      demandId: demand.id,
+      fte: tenth(amount),
+      ...period,
+    });
     return r.ok ? r.value[0] : undefined;
   });
 
@@ -119,8 +139,15 @@
     if (!personId || !valid) return;
     const id = personId;
     const n = tenth(amount);
+    const chosen = period;
     const result = applyOwn((w) => {
-      const r = assign(w, { personId: id, teamId: team.id, demandId: demand.id, fte: n });
+      const r = assign(w, {
+        personId: id,
+        teamId: team.id,
+        demandId: demand.id,
+        fte: n,
+        ...chosen,
+      });
       return r.ok ? { ok: true, value: r.value[0] } : r;
     });
     if (!result.ok) return;
@@ -219,12 +246,41 @@
           · {$t('assign.open', { fte: fte(open) })}
         </p>
       </div>
+      <fieldset class="period">
+        <legend>{$t('assign.period')}</legend>
+        <div class="field">
+          <label for="{uid}-from">{$t('demand.from')}</label>
+          <input
+            id="{uid}-from"
+            type="date"
+            min={demand.from}
+            max={demand.to}
+            bind:value={from}
+            data-assign-from
+          />
+        </div>
+        <div class="field">
+          <label for="{uid}-to">{$t('demand.to')}</label>
+          <input
+            id="{uid}-to"
+            type="date"
+            min={demand.from}
+            max={demand.to}
+            bind:value={to}
+            aria-invalid={badPeriod ? 'true' : undefined}
+            data-assign-to
+          />
+        </div>
+      </fieldset>
+      {#if badPeriod}
+        <p class="error" role="alert">{$t('error.period.order', { path: $t('demand.to') })}</p>
+      {/if}
       {#if noSkill}
         <p class="note" data-assign-noskill>
           {$t('assign.noSkill', { name: person?.name ?? '', skill: what })}
         </p>
       {/if}
-      {#if !valid}
+      {#if !valid && !badPeriod}
         <p class="error" role="alert">{$t('assign.invalid', { max: fte(max) })}</p>
       {/if}
 
@@ -282,6 +338,19 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+  }
+  .period {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .period legend {
+    margin-bottom: 0.25rem;
+    padding: 0;
+    font-weight: 600;
   }
   .amount {
     display: flex;
