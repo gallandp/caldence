@@ -67,4 +67,10 @@ describe('committed FTE follows assignment periods', () => {
     expect(demandRows(w, w.teams[0]!, '2026-12-02')[0]!.committed).toBe(1);
     expect(freeFte(w, 'ben', { from: '2026-12-02' })).toBe(0);
   });
+
+  it('keeps a team listed while one of the person's assignments there still runs', () => {
+    const w = ws();
+    w.assignments!.push({ ...w.assignments![0]!, id: 'old', from: '2026-01-01', to: '2026-06-30' });
+    expect(commitments(w, 'anna', [], '2027-03-01')).toHaveLength(1);
+  });
 });

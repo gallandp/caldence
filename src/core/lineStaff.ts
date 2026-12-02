@@ -74,9 +74,10 @@ export function commitments(
 ): Commitment[] {
   const hpw = ws.settings.hoursPerWeek;
   // A dated assignment that has ended no longer commits the person; one that starts later does.
+  const mine = (ws.assignments ?? []).filter((a) => a.personId === personId);
   const over = new Set(
-    (ws.assignments ?? [])
-      .filter((a) => a.personId === personId && ended(a, on))
+    mine
+      .filter((a) => mine.filter((b) => b.teamId === a.teamId).every((b) => ended(b, on)))
       .map((a) => a.teamId),
   );
   const avg = (id: string) =>

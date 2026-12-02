@@ -152,7 +152,9 @@ export function demandRows(ws: Workspace, team: Team, on: ISODate = today()): De
       .map((a) => ({ personId: a.personId, fte: a.fte, ...pick(a) }));
     // Committed counts only assignments not ended by `on` (#563), and people staffed one after
     // the other once: the most staffed at the same time from `on` (or the demand's start) on.
-    const start = demand.from !== undefined && demand.from > on ? demand.from : on;
+    const begin = demand.from !== undefined && demand.from > on ? demand.from : on;
+    // An ended demand shows what was staffed on its last day.
+    const start = demand.to !== undefined && demand.to < begin ? demand.to : begin;
     const live = who.filter((w) => !ended(w, start));
     const days = [
       start,

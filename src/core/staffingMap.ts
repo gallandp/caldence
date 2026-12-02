@@ -101,7 +101,8 @@ export function productStaffing(ws: Workspace, team: Team): ProductStaffing {
     const d = row.demand;
     // An over-committed demand counts its people's hours only up to what it asks for, so the
     // time after and in meetings adds up to the committed FTE.
-    const scale = row.committed > d.fte ? d.fte / row.committed : 1;
+    const all = row.who.reduce((x, w) => x + w.fte, 0);
+    const scale = all > d.fte ? d.fte / all : 1;
     const shares = new Map<string, number>();
     if (!dated(d) && !row.who.some(dated)) {
       demand += d.fte;
