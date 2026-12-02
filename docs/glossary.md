@@ -63,8 +63,8 @@ Caldence is not a capacity planner: these words exist only to show what meetings
 | **Skill-Familie** | skill family | The skills a {levelArea} and a Fachgruppe share; it filters the Besetzung | A level of the tree |
 | **Gesellschaft** | company | Legal employer in a group of affiliated companies; an attribute of a person, shown only with two or more | A level of the tree |
 | **Vertrag** | contract | A person's contracted FTE (0.1 to 1.0) | Weekly hours in a {levelTeam} |
-| **Bedarf** | demand | What a {levelTeam} asks of the line: a skill (or only a role) and FTE | A Zusage |
-| **zuordnen / Zusage / zugesagt** | staff, assign / commitment / committed | Zuordnen gives a person FTE on a Bedarf; the result is a Zusage, which is a normal membership with those hours. No dates | "Planung", "Buchung" |
+| **Bedarf** | demand | What a {levelTeam} asks of the line: a skill (or only a role) and FTE, optionally for a period (von/bis; "abgelaufen" / ended once it is over) | A Zusage |
+| **zuordnen / Zusage / zugesagt** | staff, assign / commitment / committed | Zuordnen gives a person FTE on a Bedarf; the result is a Zusage, which is a normal membership with those hours. On a dated Bedarf it gets the Bedarf's period and counts only within it | "Planung", "Buchung" |
 | **Aus der Linie** / **ohne Linie** | From the line / no line | Links into the other world (#397): the line team of a member, the line teams that supply a {levelTeam} or {levelArea}. "ohne Linie" marks a member without a line unit. A link leads to the other world; "Zurück zu …" at the top of the page leads back | A filter |
 | **Besetzung** | staffing | The page of the world Linie where people are matched to open Bedarfe | The staffing map of the Überblick |
 | **frei / überbucht** | free / overbooked | Vertrag minus all of a person's hours in all {levelTeams} and {levelAreas}, in FTE; below 0 "überbucht" | Free time after meetings |

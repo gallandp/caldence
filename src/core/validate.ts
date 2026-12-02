@@ -610,18 +610,29 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
   });
 
   const teams = Array.isArray(w.teams) ? w.teams : [];
-  const demands = new Map<string, Map<string, string>>(); // team id -> demand id -> role id
+  // team id -> demand id -> role id and period
+  const demands = new Map<string, Map<string, { roleId: string; from?: unknown; to?: unknown }>>();
+  /** An optional from/to pair (#563): valid dates, to not before from; true when usable. */
+  const period = (o: Obj, p: string): boolean => {
+    const okFrom = o.from === undefined || c.date(o, 'from', p);
+    const okTo = o.to === undefined || c.date(o, 'to', p);
+    if (okFrom && okTo && isStr(o.from) && isStr(o.to) && o.to < o.from)
+      c.err(`${p}.to`, 'error.period.order');
+    return okFrom && okTo;
+  };
   teams.forEach((t, i) => {
     if (!isObj(t) || t.demands === undefined) return;
     const p = `teams.${i}.demands`;
     const list = c.arr(t.demands, p, LIMITS.demandsPerTeam) ?? [];
     c.ids(list, p);
-    const own = new Map<string, string>();
+    const own = new Map<string, { roleId: string; from?: unknown; to?: unknown }>();
     c.each(list, p, (d, dp) => {
       optRef(d, 'skillId', dp, skills);
       c.num(d, 'fte', dp, { min: 0, exclusive: true, max: LIMITS.demandFte });
       c.ref(d, 'roleId', dp, ids.roles);
-      if (isStr(d.id) && isStr(d.roleId)) own.set(d.id, d.roleId);
+      const ok = period(d, dp);
+      if (isStr(d.id) && isStr(d.roleId))
+        own.set(d.id, ok ? { roleId: d.roleId, from: d.from, to: d.to } : { roleId: d.roleId });
     });
     if (isStr(t.id)) demands.set(t.id, own);
   });
@@ -639,13 +650,24 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
     else if (!isStr(a.demandId) || !own?.has(a.demandId))
       c.err(`${p}.demandId`, 'error.ref.unknown');
     c.num(a, 'fte', p, { min: 0, max: LIMITS.maxFte });
+    const d = isStr(a.demandId) ? own?.get(a.demandId) : undefined;
+    // An assignment lies within its demand's period (#563).
+    if (period(a, p) && d) {
+      const from = isStr(a.from) ? a.from : undefined;
+      const to = isStr(a.to) ? a.to : undefined;
+      if (
+        (isStr(d.from) && (from === undefined || from < d.from)) ||
+        (isStr(d.to) && (to === undefined || to > d.to))
+      )
+        c.err(p, 'error.assignment.outsidePeriod');
+    }
     if (!isStr(a.personId) || !isStr(a.teamId)) return;
     // One assignment per person and team (v1).
     const pair = JSON.stringify([a.personId, a.teamId]);
     if (staffed.has(pair)) c.err(p, 'error.assignment.duplicate');
     staffed.add(pair);
     // The mirror: the person is a member of the team in the demand's role.
-    const roleId = isStr(a.demandId) ? own?.get(a.demandId) : undefined;
+    const roleId = d?.roleId;
     const members = teamById.get(a.teamId)?.members;
     if (
       roleId !== undefined &&

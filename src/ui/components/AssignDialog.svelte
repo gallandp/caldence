@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { demandRows } from '../../core/demand';
+  import { demandRows, openOver } from '../../core/demand';
   import { assign, freeFte } from '../../core/line';
   import { areaOf, type Demand, type Team, type Workspace } from '../../core/model';
-  import { formatNumber, locale, translate as t } from '../../i18n';
+  import { formatNumber, formatPeriod, locale, translate as t } from '../../i18n';
   import { applyOwn } from '../state/problems.svelte';
   import { workspace } from '../state/workspace';
   import ImpactCheck from './ImpactCheck.svelte';
@@ -40,7 +40,7 @@
 
   /** People not in the product yet: with the skill first, then by free FTE, then by name. */
   const choices = $derived.by(() => {
-    const free = new Map(ws.people.map((p) => [p.id, freeFte(ws, p.id)]));
+    const free = new Map(ws.people.map((p) => [p.id, freeFte(ws, p.id, demand)]));
     const hasSkill = (id: string) =>
       demand.skillId !== undefined &&
       !!ws.people.find((p) => p.id === id)?.skillIds?.includes(demand.skillId);
@@ -60,10 +60,10 @@
     picked !== undefined && choices.some((c) => c.id === picked) ? picked : choices[0]?.id,
   );
   const person = $derived(ws.people.find((p) => p.id === personId));
-  const free = $derived(personId ? freeFte(ws, personId) : 0);
+  const free = $derived(personId ? freeFte(ws, personId, demand) : 0);
   const open = $derived.by(() => {
     const row = demandRows(ws, team).find((r) => r.demand.id === demand.id);
-    return Math.max(0, tenth(demand.fte - (row?.committed ?? 0)));
+    return Math.max(0, tenth(row ? (openOver(demand, row.who)?.open ?? 0) : demand.fte));
   });
   /** At most the free FTE, at least 0.1: an overbooked person can still be staffed. */
   const max = $derived(Math.max(0.1, Math.floor(free * 10 + 1e-9) / 10));
@@ -95,7 +95,9 @@
     demand.skillId !== undefined && !!person && !person.skillIds?.includes(demand.skillId),
   );
   const eyebrow = $derived(
-    [platform, what, $t('assign.demand', { fte: fte(demand.fte) })].filter(Boolean).join(' · '),
+    [platform, what, $t('assign.demand', { fte: fte(demand.fte) }), formatPeriod($locale, demand)]
+      .filter(Boolean)
+      .join(' · '),
   );
 
   function save(event: Event) {

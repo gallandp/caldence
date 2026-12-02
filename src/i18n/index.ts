@@ -114,3 +114,13 @@ export const translate = derived([locale, levels, horizonLabel], ([$locale, $lev
   const defaults = { ...levelParams($levels), planningHorizon: $horizon };
   return (key: string, params?: Params) => t($locale, key, params, defaults);
 });
+
+/** A demand's period compactly (#563): "ab 01.03.2027", "bis 30.06.2027", "01.03.–30.06.2027". */
+export function formatPeriod(locale: Locale, p: { from?: ISODate; to?: ISODate }): string {
+  const short = (d: ISODate) => formatDisplayDate(locale, d, 'short');
+  if (p.from !== undefined && p.to !== undefined)
+    return t(locale, 'period.range', { from: short(p.from), to: short(p.to) });
+  if (p.from !== undefined) return t(locale, 'period.from', { from: short(p.from) });
+  if (p.to !== undefined) return t(locale, 'period.to', { to: short(p.to) });
+  return '';
+}

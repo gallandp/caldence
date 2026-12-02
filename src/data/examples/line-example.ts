@@ -758,9 +758,13 @@ export function lineExampleWorkspace(locale: Locale = 'de'): Workspace {
   const dev = (skillId: string, fte: number, id: string) => ({ id, skillId, fte, roleId: 'dev' });
   om.demands = [dev('lag', 0.4, 'd1'), dev('skr', 2, 'd2'), dev('bet', 0.3, 'd3')];
   ll.demands = [dev('lag', 1.3, 'd1'), dev('bet', 0.5, 'd2')];
-  ph.demands = [dev('han', 1.5, 'd1'), dev('lag', 1, 'd2')];
+  // A demand for a phase only (#563): Partnerhafen needs Lagerlogik from March to June.
+  ph.demands = [
+    dev('han', 1.5, 'd1'),
+    { ...dev('lag', 1, 'd2'), from: '2027-03-01', to: '2027-06-30' },
+  ];
   rw.demands = [dev('han', 0.5, 'd1'), dev('skr', 1, 'd2'), { id: 'd3', fte: 0.5, roleId: 'sm' }];
-  locked.add(`${om.id}/d1`).add(`${rw.id}/d1`).add(`${rw.id}/d3`);
+  locked.add(`${om.id}/d1`).add(`${rw.id}/d1`).add(`${rw.id}/d3`).add(`${ph.id}/d2`);
   // Routenwerk waits for a Scrum Master (the role-only demand) and has none yet.
   rw.members = rw.members.filter((m) => m.roleId !== 'sm');
   rw.memberHours = {};
