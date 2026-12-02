@@ -39,28 +39,30 @@
   const fte = (n: number) => formatNumber($locale, n, 1);
   const tenth = (n: number) => Math.round(n * 10) / 10;
 
-  /**
-   * Where the commitment would count (#563): from today or the demand's later start to its end,
-   * open-ended without one, so assignments that start later are not overbooked by it.
-   */
   // svelte-ignore state_referenced_locally
   let from = $state(demand.from ?? '');
   // svelte-ignore state_referenced_locally
   let to = $state(demand.to ?? '');
-  /** The assignment's own period (#563, #564): narrower than the demand's, never wider. */
+  /** The assignment's own period (#563, #564); an empty field takes the demand's date. */
   const period = $derived.by((): Period => {
     const p: Period = {};
-    if (from !== '') p.from = from;
-    if (to !== '') p.to = to;
+    const f = from || demand.from;
+    const e = to || demand.to;
+    if (f !== undefined) p.from = f;
+    if (e !== undefined) p.to = e;
     return p;
   });
   const badPeriod = $derived(from !== '' && to !== '' && to < from);
+  /**
+   * Where the commitment would count (#563): from today or the demand's later start to its end,
+   * open-ended without one, so assignments that start later are not overbooked by it.
+   */
   const within = $derived.by(() => {
     const now = today();
-    const start = period.from ?? demand.from;
-    const out: Period = { from: start !== undefined && start > now ? start : now };
-    const end = period.to ?? demand.to;
-    if (end !== undefined) out.to = end;
+    const out: Period = {
+      from: period.from !== undefined && period.from > now ? period.from : now,
+    };
+    if (period.to !== undefined) out.to = period.to;
     return out;
   });
 
