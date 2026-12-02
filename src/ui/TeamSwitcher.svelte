@@ -10,7 +10,7 @@
     renameOrganisation,
     updateTeam,
   } from '../core/edit';
-  import { childAreas, teamsBelow } from '../core/productLevels';
+  import { areaLevel, childAreas, teamsBelow } from '../core/productLevels';
   import {
     hasLine,
     areaOf,
@@ -31,7 +31,7 @@
   import { LINE_ICON } from './viewIcons';
   import { initials as nameInitials } from './avatar';
   import { levels, translate as t } from '../i18n';
-  import { lineLevelWord } from '../i18n/levels';
+  import { lineLevelWord, productLevelWord } from '../i18n/levels';
   import AreaDialog from './AreaDialog.svelte';
   import ConfirmDialog, { type Choice } from './components/ConfirmDialog.svelte';
   import { activeTeamId, localToday, workspace } from './state/workspace';
@@ -45,6 +45,13 @@
   /** The selection is a team or an area. */
   const active = $derived(teams.find((x) => x.id === $activeTeamId));
   const activeArea = $derived(areas.find((x) => x.id === $activeTeamId));
+  /** An area's own level word (#585), for texts that use `{levelArea}`. */
+  function areaWord(a: Area): { levelArea: string; levelAreaLc: string } {
+    const own = areaLevel($workspace.settings, a);
+    if (own === 'area') return { levelArea: $levels.area, levelAreaLc: $levels.areaLc };
+    const word = productLevelWord($levels, $workspace.settings, own);
+    return { levelArea: word, levelAreaLc: word };
+  }
   /** The organisation (#313): the top entry once there is something to group. */
   const showOrg = $derived(hasOrgLevel($workspace));
   const activeOrg = $derived(showOrg && $activeTeamId === ORG_UNIT);
@@ -105,7 +112,7 @@
         : activeOrg
           ? `${org.name}\n${$t('org.meta', { count: orgCount })}`
           : activeArea
-            ? `${activeArea.name}\n${$t('area.meta', { count: teamCount(activeArea) })}`
+            ? `${activeArea.name}\n${$t('area.meta', { count: teamCount(activeArea), ...areaWord(activeArea) })}`
             : active
               ? `${active.name}\n${activeAreaOf ? `${activeAreaOf.name} · ` : ''}${$t(
                   'team.switcher.meta',
@@ -339,7 +346,7 @@
     >
       <span class="avatar mini area" aria-hidden="true">{@render areaIcon()}</span>
       <span class="opt-name">{area.name}</span>
-      <span class="sr-only">{$t('area.option')}</span>
+      <span class="sr-only">{$t('area.option', areaWord(area))}</span>
       <span class="count"
         ><span aria-hidden="true">{below(area)}</span><span class="sr-only">{teamCount(area)}</span
         ></span
@@ -433,7 +440,7 @@
           {:else if activeOrg}
             {$t('org.meta', { count: orgCount })}
           {:else if activeArea}
-            {$t('area.meta', { count: teamCount(activeArea) })}
+            {$t('area.meta', { count: teamCount(activeArea), ...areaWord(activeArea) })}
           {:else if active}
             {#if activeAreaOf}<b>{activeAreaOf.name}</b>&#32;·&#32;
             {/if}{$t('team.switcher.meta', {
