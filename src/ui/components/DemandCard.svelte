@@ -8,7 +8,7 @@
     skillChoices,
     updateDemand,
   } from '../../core/demand';
-  import { removeDemand } from '../../core/line';
+  import { removeDemand, unassign } from '../../core/line';
   import type { Demand, Team } from '../../core/model';
   import { formatNumber, formatPercent, formatPeriod, locale, translate as t } from '../../i18n';
   import { ended } from '../../core/period';
@@ -221,17 +221,43 @@
   function closePeriod(saved: boolean) {
     const a = editingPeriod?.a;
     periodFor = null;
-    if (saved && a) {
+    const now = $workspace.assignments?.find((x) => x.id === a?.id);
+    if (saved && now) {
       periodUndone = false;
       periodDone = {
         text: $t('assign.editPeriod.done', {
-          name: personName(a.personId),
-          period: formatPeriod($locale, a),
+          name: personName(now.personId),
+          fte: fte(now.fte),
+          period: formatPeriod($locale, now),
         }),
         after: $workspace,
       };
       void tick().then(() => periodUndo?.focus());
     } else if (a) void focusSoon(`[data-who="${CSS.escape(a.personId)}"] [data-edit-period]`);
+  }
+  /** Removing a person from a demand (#601) asks first, then offers undo in the same toast. */
+  let removing = $state<{ id: string; personId: string } | null>(null);
+  function askRemove() {
+    const a = editingPeriod?.a;
+    periodFor = null;
+    if (a) removing = { id: a.id, personId: a.personId };
+  }
+  function onRemoveChoice(choice: Choice) {
+    const pending = removing;
+    removing = null;
+    if (!pending) return;
+    if (choice !== 'save') {
+      void focusSoon(`[data-who="${CSS.escape(pending.personId)}"] [data-edit-period]`);
+      return;
+    }
+    if (commit('row', '', (w) => ({ ok: true, value: unassign(w, pending.id) }))) {
+      periodUndone = false;
+      periodDone = {
+        text: $t('assign.remove.done', { name: personName(pending.personId) }),
+        after: $workspace,
+      };
+      void tick().then(() => periodUndo?.focus());
+    }
   }
   function undoPeriod() {
     if (!periodDone || $workspace !== periodDone.after) return;
@@ -630,6 +656,7 @@
     name={personName(editingPeriod.a.personId)}
     onclose={() => closePeriod(false)}
     onsaved={() => closePeriod(true)}
+    onremove={askRemove}
   />
 {/if}
 
@@ -653,6 +680,15 @@
 {#if staffing && !$presenting}
   <AssignDialog {team} demand={staffing} onclose={closeStaffing} />
 {/if}
+
+<ConfirmDialog
+  open={removing !== null}
+  title={$t('assign.remove.title', { name: removing ? personName(removing.personId) : '' })}
+  message={$t('assign.remove.message', { team: team.name })}
+  confirmLabel={$t('assign.remove')}
+  discard={false}
+  onchoose={onRemoveChoice}
+/>
 
 <ConfirmDialog
   open={deleting !== null}

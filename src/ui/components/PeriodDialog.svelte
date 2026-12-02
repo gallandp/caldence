@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { setAssignmentPeriod } from '../../core/line';
+  import { freeFte, setAssignmentFte, setAssignmentPeriod, unassign } from '../../core/line';
+  import { today } from '../../core/period';
+  import { workspace } from '../state/workspace';
   import type { Assignment, Demand } from '../../core/model';
   import type { Period } from '../../core/period';
-  import { formatPeriod, locale, translate as t } from '../../i18n';
+  import { formatNumber, formatPeriod, locale, translate as t } from '../../i18n';
   import { applyOwn } from '../state/problems.svelte';
 
   /**
    * Changes the period of an existing assignment (#581) with the assign dialog's rules (#564):
    * within the demand's period, an empty field takes the demand's date, the end before the start
-   * is an error that disables Save.
+   * is an error that disables Save. It also changes the FTE and offers removing the person from
+   * the demand (#601).
    */
   let {
     assignment,
@@ -16,12 +19,14 @@
     name,
     onclose,
     onsaved,
+    onremove,
   }: {
     assignment: Assignment;
     demand: Demand;
     name: string;
     onclose: () => void;
     onsaved: () => void;
+    onremove: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -36,14 +41,43 @@
   let to = $state(assignment.to ?? '');
   const badPeriod = $derived(from !== '' && to !== '' && to < from);
 
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  // svelte-ignore state_referenced_locally
+  let amount = $state(assignment.fte);
+  /** The FTE field was touched: otherwise Save keeps the stored (maybe unrounded) value. */
+  let touched = $state(false);
+  /**
+   * At most what the person has free without this assignment, over its period from today on (as
+   * in the assign dialog, #563), at least 0.1.
+   */
+  const max = $derived.by(() => {
+    const now = today();
+    const start = from || assignment.from || demand.from;
+    const end = to || assignment.to || demand.to;
+    const within = { from: start && start > now ? start : now, ...(end ? { to: end } : {}) };
+    const free = freeFte(unassign($workspace, assignment.id), assignment.personId, within);
+    return Math.max(0.1, Math.floor(free * 10 + 1e-9) / 10);
+  });
+  const badFte = $derived(
+    touched && (!Number.isFinite(amount) || amount < 0.1 || amount > max + 1e-9),
+  );
+
   function save(event: Event) {
     event.preventDefault();
-    if (badPeriod) return;
+    if (badPeriod || badFte) return;
     const p: Period = {};
     if (from !== '') p.from = from;
     if (to !== '') p.to = to;
     const id = assignment.id;
-    if (applyOwn((w) => setAssignmentPeriod(w, id, p)).ok) {
+    const fte = tenth(amount);
+    const result = applyOwn((w) => {
+      const r =
+        !touched || fte === assignment.fte
+          ? { ok: true as const, value: w }
+          : setAssignmentFte(w, id, fte);
+      return r.ok ? setAssignmentPeriod(r.value, id, p) : r;
+    });
+    if (result.ok) {
       dialog?.close();
       onsaved();
     }
@@ -73,6 +107,28 @@
   {/if}
   <h2 id="{uid}-title">{$t('assign.editPeriod.title', { name })}</h2>
   <form novalidate onsubmit={save}>
+    <div class="field">
+      <label for="{uid}-fte">{$t('assign.fte')}</label>
+      <input
+        id="{uid}-fte"
+        type="number"
+        min="0.1"
+        {max}
+        step="0.1"
+        value={amount}
+        aria-invalid={badFte ? 'true' : undefined}
+        onchange={(e) => {
+          const v = e.currentTarget.value;
+          touched = true;
+          amount = v.trim() === '' ? NaN : tenth(Number(v));
+        }}
+      />
+    </div>
+    {#if badFte}
+      <p class="error" role="alert">
+        {$t('assign.invalid', { max: formatNumber($locale, max, 1) })}
+      </p>
+    {/if}
     <fieldset class="period">
       <legend>{$t('assign.period')}</legend>
       <div class="field">
@@ -95,8 +151,14 @@
       <p class="error" role="alert">{$t('error.period.order', { path: $t('demand.to') })}</p>
     {/if}
     <div class="actions">
+      <button type="button" class="danger" data-unassign onclick={onremove}
+        >{$t('assign.remove')}</button
+      >
+      <span class="spacer"></span>
       <button type="button" onclick={close}>{$t('dialog.cancel')}</button>
-      <button type="submit" class="primary" disabled={badPeriod}>{$t('dialog.save')}</button>
+      <button type="submit" class="primary" disabled={badPeriod || badFte}
+        >{$t('dialog.save')}</button
+      >
     </div>
   </form>
 </dialog>
@@ -152,6 +214,15 @@
   .error {
     margin: 0;
     color: var(--danger);
+  }
+  .field input[type='number'] {
+    max-width: 8rem;
+  }
+  :global(#app) dialog .actions .danger {
+    color: var(--danger);
+  }
+  .spacer {
+    flex: 1;
   }
   .actions {
     display: flex;

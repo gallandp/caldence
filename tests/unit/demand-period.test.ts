@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/valid-workspace.json';
 import type { Workspace } from '../../src/core/model';
 import { addDemand, openOver, updateDemand } from '../../src/core/demand';
-import { assign, freeFte, setAssignmentPeriod } from '../../src/core/line';
+import {
+  assign,
+  freeFte,
+  setAssignmentFte,
+  setAssignmentPeriod,
+  unassign,
+} from '../../src/core/line';
 import { clamp, ended } from '../../src/core/period';
 import { openDemands } from '../../src/core/staffing';
 import { productStaffing } from '../../src/core/staffingMap';
@@ -74,6 +80,20 @@ describe('demand periods (#563)', () => {
     expect(setAssignmentPeriod(w, 'as1', { from: '2027-05-01', to: '2027-04-01' }).ok).toBe(false);
     expect(setAssignmentPeriod(w, 'as1', { from: '2027-02-01' }).ok).toBe(false);
     expect(setAssignmentPeriod(w, 'nope', {}).ok).toBe(false);
+  });
+
+  it('changes the FTE of an assignment and removes it (#601)', () => {
+    const w = ok(assign(ws(), { personId: 'anna', teamId: 'lumen', demandId: 'd1', fte: 1 }))[0];
+    const less = ok(setAssignmentFte(w, 'as1', 0.4));
+    expect(less.assignments![0]!.fte).toBe(0.4);
+    expect(less.assignments![0]).toMatchObject({ from: '2027-03-01', to: '2027-06-30' });
+    expect(setAssignmentFte(w, 'as1', 0).ok).toBe(false);
+    expect(setAssignmentFte(w, 'nope', 0.5).ok).toBe(false);
+    const gone = unassign(less, 'as1');
+    expect(gone.assignments).toEqual([]);
+    expect(
+      gone.teams.find((t) => t.id === 'lumen')!.members.some((m) => m.personId === 'anna'),
+    ).toBe(false);
   });
 
   it('moves assignments that follow the demand when its period changes', () => {
