@@ -214,7 +214,8 @@ test('a person is renamed and deleted in Line › Staff, with undo (#597)', asyn
   await name.press('Enter');
   await expect(rows.filter({ hasText: 'Samira Quell' })).toHaveCount(1);
   await expect(detail).toContainText('Team Alpha');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await name.blur();
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(rows.filter({ hasText: 'Samira Quell' })).toHaveCount(0);
   await expect(rows.filter({ hasText: 'Sam' })).toHaveCount(1);
 
@@ -227,7 +228,7 @@ test('a person is renamed and deleted in Line › Staff, with undo (#597)', asyn
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'Sam' })).toHaveCount(0);
   await expect(page.locator('[data-add-person]')).toBeFocused();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(rows).toHaveCount(4);
 });
 
