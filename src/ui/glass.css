@@ -73,13 +73,24 @@
     border: 0;
     border-bottom: 1px solid var(--glass-edge-line);
   }
+  /* Wide screens: the file bar shares the sidebar header's centre line. The floating sidebar
+     starts 0.75rem down and its logo row is centred 2.4375rem below that, so a bar from 0.75rem
+     with twice that height centres its row on the logo (Philipp, 2026-12-02). */
+  @media (min-width: 60.0625rem) {
+    #app .content > .bar:not(.context) {
+      box-sizing: border-box;
+      margin-top: 0.75rem;
+      min-height: 4.875rem;
+      padding-block: 0;
+    }
+  }
   /* More air between the file bar and the page title. */
   #app .content {
     --head-gap: 1.25rem;
   }
   @media (min-width: 60.0625rem) {
     #app .content {
-      --head-gap: 2rem;
+      --head-gap: 1.5rem;
     }
   }
 
