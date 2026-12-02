@@ -245,7 +245,11 @@
   function onRemoveChoice(choice: Choice) {
     const pending = removing;
     removing = null;
-    if (choice !== 'save' || !pending) return;
+    if (!pending) return;
+    if (choice !== 'save') {
+      void focusSoon(`[data-who="${CSS.escape(pending.personId)}"] [data-edit-period]`);
+      return;
+    }
     if (commit('row', '', (w) => ({ ok: true, value: unassign(w, pending.id) }))) {
       periodUndone = false;
       periodDone = {

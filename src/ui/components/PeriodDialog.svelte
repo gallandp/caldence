@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { freeFte, setAssignmentFte, setAssignmentPeriod } from '../../core/line';
+  import { freeFte, setAssignmentFte, setAssignmentPeriod, unassign } from '../../core/line';
+  import { today } from '../../core/period';
   import { workspace } from '../state/workspace';
   import type { Assignment, Demand } from '../../core/model';
   import type { Period } from '../../core/period';
@@ -43,14 +44,23 @@
   const tenth = (n: number) => Math.round(n * 10) / 10;
   // svelte-ignore state_referenced_locally
   let amount = $state(assignment.fte);
-  /** At most what the person has free plus this assignment, at least 0.1 (as in the assign dialog). */
-  const max = $derived(
-    Math.max(
-      0.1,
-      Math.floor((freeFte($workspace, assignment.personId) + assignment.fte) * 10 + 1e-9) / 10,
-    ),
+  /** The FTE field was touched: otherwise Save keeps the stored (maybe unrounded) value. */
+  let touched = $state(false);
+  /**
+   * At most what the person has free without this assignment, over its period from today on (as
+   * in the assign dialog, #563), at least 0.1.
+   */
+  const max = $derived.by(() => {
+    const now = today();
+    const start = from || assignment.from || demand.from;
+    const end = to || assignment.to || demand.to;
+    const within = { from: start && start > now ? start : now, ...(end ? { to: end } : {}) };
+    const free = freeFte(unassign($workspace, assignment.id), assignment.personId, within);
+    return Math.max(0.1, Math.floor(free * 10 + 1e-9) / 10);
+  });
+  const badFte = $derived(
+    touched && (!Number.isFinite(amount) || amount < 0.1 || amount > max + 1e-9),
   );
-  const badFte = $derived(!Number.isFinite(amount) || amount < 0.1 || amount > max + 1e-9);
 
   function save(event: Event) {
     event.preventDefault();
@@ -62,7 +72,9 @@
     const fte = tenth(amount);
     const result = applyOwn((w) => {
       const r =
-        fte === assignment.fte ? { ok: true as const, value: w } : setAssignmentFte(w, id, fte);
+        !touched || fte === assignment.fte
+          ? { ok: true as const, value: w }
+          : setAssignmentFte(w, id, fte);
       return r.ok ? setAssignmentPeriod(r.value, id, p) : r;
     });
     if (result.ok) {
@@ -107,6 +119,7 @@
         aria-invalid={badFte ? 'true' : undefined}
         onchange={(e) => {
           const v = e.currentTarget.value;
+          touched = true;
           amount = v.trim() === '' ? NaN : tenth(Number(v));
         }}
       />
