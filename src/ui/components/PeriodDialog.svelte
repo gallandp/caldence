@@ -205,7 +205,7 @@
   .field input[type='number'] {
     max-width: 8rem;
   }
-  .actions .danger {
+  :global(#app) dialog .actions .danger {
     color: var(--danger);
   }
   .spacer {
