@@ -2072,5 +2072,14 @@
   "line.skills.holders.level": "Level of {name}",
   "line.skills.holders.levelAll": "Level for all ticked",
   "line.skills.holders.keep": "Keep as is",
-  "staff.limit.experienceLevels": "With this import the file would have more than {n} experience levels."
+  "staff.limit.experienceLevels": "With this import the file would have more than {n} experience levels.",
+  "line.skills.actions": "Actions for {name}",
+  "line.skills.renameShort": "Rename",
+  "line.skills.mergeMenu": "Merge into …",
+  "line.skills.merge.pick": "Merge {skill} into …",
+  "line.skills.levels.edit": "Experience levels",
+  "line.skills.levels.none": "No experience levels – skills are plain tags.",
+  "line.skills.newFamilyShort": "New family",
+  "line.skills.addSkillShort": "Skill",
+  "line.skills.done": "Done"
 }

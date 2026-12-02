@@ -2072,5 +2072,14 @@
   "line.skills.holders.level": "Stufe von {name}",
   "line.skills.holders.levelAll": "Stufe für alle angehakten",
   "line.skills.holders.keep": "Unverändert lassen",
-  "staff.limit.experienceLevels": "Mit diesem Import hätte die Datei mehr als {n} Erfahrungsstufen."
+  "staff.limit.experienceLevels": "Mit diesem Import hätte die Datei mehr als {n} Erfahrungsstufen.",
+  "line.skills.actions": "Aktionen für {name}",
+  "line.skills.renameShort": "Umbenennen",
+  "line.skills.mergeMenu": "Zusammenführen in …",
+  "line.skills.merge.pick": "{skill} zusammenführen in …",
+  "line.skills.levels.edit": "Erfahrungsstufen",
+  "line.skills.levels.none": "Keine Erfahrungsstufen – Skills sind einfache Schlagworte.",
+  "line.skills.newFamilyShort": "Neue Familie",
+  "line.skills.addSkillShort": "Skill",
+  "line.skills.done": "Fertig"
 }

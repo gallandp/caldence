@@ -25,6 +25,7 @@
   import { formatNumber, locale, translate as t } from '../../i18n';
   import { workspace } from '../state/workspace';
   import ConfirmDialog, { type Choice } from './ConfirmDialog.svelte';
+  import RowMenu from './RowMenu.svelte';
 
   /**
    * The skill catalog of the line (#592, before in a dialog #316/#389): skills per family with
@@ -47,6 +48,39 @@
   let merging = $state(false);
   let newLevel = $state('');
   let deletingLevel = $state<string | null>(null);
+  // On-demand editing (#598): names are text until "Rename"; adding opens one field.
+  let editing = $state<string | null>(null);
+  let addingFamily = $state(false);
+  let addingIn = $state<string | null>(null);
+  let levelsDialog: HTMLDialogElement | undefined = $state();
+  let levelsButton: HTMLElement | null = null;
+  let mergeDialog: HTMLDialogElement | undefined = $state();
+  const focusOnMount = (node: HTMLInputElement) => {
+    node.focus();
+    node.select();
+  };
+  function renameKey(event: KeyboardEvent) {
+    const input = event.currentTarget as HTMLInputElement;
+    if (event.key === 'Enter') input.blur();
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      editing = null;
+    }
+  }
+  function renameCommit(
+    event: FocusEvent,
+    change: (w: Workspace, value: string) => Result<Workspace>,
+  ) {
+    if (editing === null) return;
+    const value = (event.currentTarget as HTMLInputElement).value;
+    if (apply((w) => change(w, value)).ok) editing = null;
+  }
+  async function openMerge(id: string) {
+    mergeFrom = id;
+    mergeInto = '';
+    await tick();
+    mergeDialog?.showModal();
+  }
 
   const ws = $derived($workspace);
   // The unit's own family first, so a line team sees its skills at the top.
@@ -97,11 +131,15 @@
 
   function onAddFamily(event: Event) {
     event.preventDefault();
-    if (apply((w) => addSkillFamily(w, newFamily)).ok) newFamily = '';
+    if (apply((w) => addSkillFamily(w, newFamily)).ok) {
+      newFamily = '';
+      addingFamily = false;
+    }
   }
   function onAddSkill(familyId: string, event: Event) {
     event.preventDefault();
     if (apply((w) => addSkill(w, familyId, newSkill[familyId] ?? '')).ok) newSkill[familyId] = '';
+    // The field stays open for the next skill; Escape or Cancel closes it.
   }
   function onConfirmMerge(choice: Choice) {
     merging = false;
@@ -209,99 +247,48 @@
 </script>
 
 <div class="catalog">
-  <p class="hint">{$t('line.skills.hint')}</p>
-
-  <section class="family levels" aria-labelledby="{uid}-levels">
-    <h3 id="{uid}-levels">{$t('line.skills.levels')}</h3>
-    <p class="hint">{$t('line.skills.levels.hint')}</p>
-    {#if xLevels.length > 0}
-      <ol class="skills">
-        {#each xLevels as l, i (l.id)}
-          <li>
-            <input
-              type="text"
-              value={l.name}
-              aria-label={$t('line.skills.levels.rename', { stage: l.name })}
-              onchange={(e) => {
-                const value = (e.currentTarget as HTMLInputElement).value;
-                apply((w) => renameExperienceLevel(w, l.id, value));
-              }}
-            />
-            <button
-              type="button"
-              class="secondary icon"
-              disabled={i === 0}
-              aria-label={$t('line.skills.levels.up', { stage: l.name })}
-              onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, -1) }))}
-              >↑</button
-            >
-            <button
-              type="button"
-              class="secondary icon"
-              disabled={i === xLevels.length - 1}
-              aria-label={$t('line.skills.levels.down', { stage: l.name })}
-              onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, 1) }))}
-              >↓</button
-            >
-            <button
-              type="button"
-              class="danger"
-              aria-label={$t('line.skills.levels.delete', { stage: l.name })}
-              onclick={() => (deletingLevel = l.id)}>{$t('line.skills.deleteShort')}</button
-            >
-          </li>
-        {/each}
-      </ol>
-    {/if}
-    <form class="row add" onsubmit={onAddLevel}>
-      <div class="field grow">
-        <label for="{uid}-new-level">{$t('line.skills.levels.new')}</label>
-        <input id="{uid}-new-level" type="text" bind:value={newLevel} />
-      </div>
-      <button type="submit" class="secondary">{$t('line.skills.levels.add')}</button>
-    </form>
-  </section>
-
-  <div class="row">
-    <div class="field grow">
-      <label for="{uid}-search">{$t('line.skills.search')}</label>
-      <input id="{uid}-search" type="search" bind:value={query} />
-    </div>
-    <form class="row" onsubmit={onAddFamily}>
-      <div class="field">
-        <label for="{uid}-new-family">{$t('line.skills.newFamily')}</label>
-        <input id="{uid}-new-family" type="text" bind:value={newFamily} />
-      </div>
-      <button type="submit" class="secondary">{$t('line.skills.addFamily')}</button>
-    </form>
+  <div class="toolbar">
+    <input
+      class="search"
+      type="search"
+      bind:value={query}
+      placeholder={$t('line.skills.search')}
+      aria-label={$t('line.skills.search')}
+    />
+    <button type="button" class="secondary" onclick={() => (addingFamily = true)}
+      >+ {$t('line.skills.newFamilyShort')}</button
+    >
+    <button
+      type="button"
+      class="secondary"
+      onclick={(e) => {
+        levelsButton = e.currentTarget;
+        levelsDialog?.showModal();
+      }}>{$t('line.skills.levels.edit')}</button
+    >
   </div>
 
-  {#if allSkills.length > 1}
-    <form
-      class="row merge"
-      onsubmit={(e) => {
-        e.preventDefault();
-        if (mergeFrom && mergeInto && mergeFrom !== mergeInto) merging = true;
-      }}
-    >
-      <div class="field grow">
-        <label for="{uid}-merge-from">{$t('line.skills.mergeFrom')}</label>
-        <select id="{uid}-merge-from" bind:value={mergeFrom}>
-          <option value=""></option>
-          {#each allSkills as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-        </select>
-      </div>
-      <div class="field grow">
-        <label for="{uid}-merge-into">{$t('line.skills.mergeInto')}</label>
-        <select id="{uid}-merge-into" bind:value={mergeInto}>
-          <option value=""></option>
-          {#each allSkills.filter((s) => s.id !== mergeFrom) as s (s.id)}
-            <option value={s.id}>{s.name}</option>
-          {/each}
-        </select>
-      </div>
-      <button type="submit" class="secondary" disabled={!mergeFrom || !mergeInto}
-        >{$t('line.skills.mergeShort')}</button
+  <p class="hint">
+    {#if xLevels.length > 0}
+      {$t('line.skills.levels')}: {xLevels.map((l) => l.name).join(' → ')}
+    {:else}
+      {$t('line.skills.levels.none')}
+    {/if}
+  </p>
+
+  {#if addingFamily}
+    <form class="inline-add" onsubmit={onAddFamily}>
+      <input
+        type="text"
+        bind:value={newFamily}
+        aria-label={$t('line.skills.newFamily')}
+        placeholder={$t('line.skills.newFamily')}
+        {@attach focusOnMount}
+        onkeydown={(e) => e.key === 'Escape' && ((addingFamily = false), (newFamily = ''))}
+      />
+      <button type="submit" class="primary">{$t('line.skills.addFamily')}</button>
+      <button type="button" onclick={() => ((addingFamily = false), (newFamily = ''))}
+        >{$t('dialog.cancel')}</button
       >
     </form>
   {/if}
@@ -318,23 +305,37 @@
     {@const skills = shown(f.id, f.name)}
     {#if needle === '' || skills.length > 0}
       <section class="family" aria-labelledby="{uid}-{f.id}">
-        <div class="row head">
-          <h3 id="{uid}-{f.id}">{f.name}</h3>
-          <input
-            type="text"
-            value={f.name}
-            aria-label={$t('line.skills.familyName.of', { family: f.name })}
-            onchange={(e) => {
-              const value = (e.currentTarget as HTMLInputElement).value;
-              apply((w) => renameSkillFamily(w, f.id, value));
-            }}
-          />
-          <button
-            type="button"
-            class="danger"
-            aria-label={$t('line.skills.deleteFamily.label', { family: f.name })}
-            onclick={() => (deletingFamily = f.id)}>{$t('line.skills.deleteFamily')}</button
+        <div class="head">
+          {#if editing === `f:${f.id}`}
+            <input
+              class="rename title"
+              type="text"
+              value={f.name}
+              aria-label={$t('line.skills.familyName.of', { family: f.name })}
+              {@attach focusOnMount}
+              onkeydown={(e) => renameKey(e)}
+              onblur={(e) => renameCommit(e, (w, v) => renameSkillFamily(w, f.id, v))}
+            />
+            <h3 id="{uid}-{f.id}" class="sr-only">{f.name}</h3>
+          {:else}
+            <h3 id="{uid}-{f.id}">{f.name}</h3>
+          {/if}
+          <span class="count"
+            >{$t(skills.length === 1 ? 'line.skills.count.one' : 'line.skills.count.other', {
+              n: skills.length,
+            })}</span
           >
+          <RowMenu
+            label={$t('line.skills.actions', { name: f.name })}
+            items={[
+              { label: $t('line.skills.renameShort'), run: () => (editing = `f:${f.id}`) },
+              {
+                label: $t('line.skills.deleteFamily'),
+                danger: true,
+                run: () => (deletingFamily = f.id),
+              },
+            ]}
+          />
         </div>
         {#if skills.length === 0}
           <p class="hint">{$t('line.skills.empty')}</p>
@@ -344,56 +345,174 @@
               {@const n = figures.get(s.id)}
               {@const spread = xLevels.length > 0 ? spreadText(s.id) : ''}
               <li>
-                <input
-                  type="text"
-                  value={s.name}
-                  aria-label={$t('line.skills.rename', { skill: s.name })}
-                  onchange={(e) => {
-                    const value = (e.currentTarget as HTMLInputElement).value;
-                    apply((w) => renameSkill(w, s.id, value));
-                  }}
-                />
-                <span class="usage"
-                  >{[
-                    peopleText(n?.people ?? 0),
-                    n && n.demand > 0 ? $t('line.skills.demandFte', { fte: fte(n.demand) }) : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}</span
-                >
-                {#if spread}<span class="spread">{spread}</span>{/if}
+                <div class="main">
+                  {#if editing === s.id}
+                    <input
+                      class="rename"
+                      type="text"
+                      value={s.name}
+                      aria-label={$t('line.skills.rename', { skill: s.name })}
+                      {@attach focusOnMount}
+                      onkeydown={(e) => renameKey(e)}
+                      onblur={(e) => renameCommit(e, (w, v) => renameSkill(w, s.id, v))}
+                    />
+                  {:else}
+                    <span class="name">{s.name}</span>
+                  {/if}
+                  <span class="meta">
+                    <button
+                      type="button"
+                      class="link"
+                      aria-label={$t('line.skills.holders', { skill: s.name })}
+                      onclick={(e) => openHolders(s.id, e)}>{peopleText(n?.people ?? 0)}</button
+                    >
+                    {#if n && n.demand > 0}
+                      · {$t('line.skills.demandFte', { fte: fte(n.demand) })}{/if}
+                    {#if spread}· {spread}{/if}
+                  </span>
+                </div>
                 {#if n && n.demand > n.supply}
                   <span class="short"
                     >{$t('line.skills.short', { fte: fte(n.demand - n.supply) })}</span
                   >
                 {/if}
-                <button
-                  type="button"
-                  class="secondary"
-                  aria-label={$t('line.skills.holders', { skill: s.name })}
-                  onclick={(e) => openHolders(s.id, e)}>{$t('line.skills.people')}</button
-                >
-                <button
-                  type="button"
-                  class="danger"
-                  aria-label={$t('line.skills.delete', { skill: s.name })}
-                  onclick={() => (deleting = s.id)}>{$t('line.skills.deleteShort')}</button
-                >
+                <RowMenu
+                  label={$t('line.skills.actions', { name: s.name })}
+                  items={[
+                    { label: $t('line.skills.renameShort'), run: () => (editing = s.id) },
+                    ...(allSkills.length > 1
+                      ? [{ label: $t('line.skills.mergeMenu'), run: () => openMerge(s.id) }]
+                      : []),
+                    {
+                      label: $t('line.skills.deleteShort'),
+                      danger: true,
+                      run: () => (deleting = s.id),
+                    },
+                  ]}
+                />
               </li>
             {/each}
           </ul>
         {/if}
-        <form class="row add" onsubmit={(e) => onAddSkill(f.id, e)}>
-          <div class="field grow">
-            <label for="{uid}-{f.id}-skill">{$t('line.skills.newIn', { family: f.name })}</label>
-            <input id="{uid}-{f.id}-skill" type="text" bind:value={newSkill[f.id]} />
-          </div>
-          <button type="submit" class="secondary">{$t('line.skills.addSkill')}</button>
-        </form>
+        {#if addingIn === f.id}
+          <form class="inline-add" onsubmit={(e) => onAddSkill(f.id, e)}>
+            <input
+              type="text"
+              bind:value={newSkill[f.id]}
+              aria-label={$t('line.skills.newIn', { family: f.name })}
+              placeholder={$t('line.skills.newIn', { family: f.name })}
+              {@attach focusOnMount}
+              onkeydown={(e) => e.key === 'Escape' && (addingIn = null)}
+            />
+            <button type="submit" class="primary">{$t('line.skills.addSkill')}</button>
+            <button type="button" onclick={() => (addingIn = null)}>{$t('dialog.cancel')}</button>
+          </form>
+        {:else}
+          <button
+            type="button"
+            class="link add"
+            aria-label={$t('line.skills.newIn', { family: f.name })}
+            onclick={() => (addingIn = f.id)}>+ {$t('line.skills.addSkillShort')}</button
+          >
+        {/if}
       </section>
     {/if}
   {/each}
 </div>
+
+<dialog
+  bind:this={levelsDialog}
+  aria-labelledby="{uid}-levels"
+  onclose={() => levelsButton?.focus()}
+>
+  <h2 id="{uid}-levels">{$t('line.skills.levels')}</h2>
+  <p class="hint">{$t('line.skills.levels.hint')}</p>
+  {#if xLevels.length > 0}
+    <ol class="levels">
+      {#each xLevels as l, i (l.id)}
+        <li>
+          <input
+            type="text"
+            value={l.name}
+            aria-label={$t('line.skills.levels.rename', { stage: l.name })}
+            onchange={(e) => {
+              const value = (e.currentTarget as HTMLInputElement).value;
+              apply((w) => renameExperienceLevel(w, l.id, value));
+            }}
+          />
+          <button
+            type="button"
+            class="secondary icon"
+            disabled={i === 0}
+            aria-label={$t('line.skills.levels.up', { stage: l.name })}
+            onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, -1) }))}
+            >↑</button
+          >
+          <button
+            type="button"
+            class="secondary icon"
+            disabled={i === xLevels.length - 1}
+            aria-label={$t('line.skills.levels.down', { stage: l.name })}
+            onclick={() => apply((w) => ({ ok: true, value: moveExperienceLevel(w, l.id, 1) }))}
+            >↓</button
+          >
+          <button
+            type="button"
+            class="secondary icon danger"
+            aria-label={$t('line.skills.levels.delete', { stage: l.name })}
+            onclick={() => (deletingLevel = l.id)}>✕</button
+          >
+        </li>
+      {/each}
+    </ol>
+  {/if}
+  <form class="inline-add" onsubmit={onAddLevel}>
+    <input
+      type="text"
+      bind:value={newLevel}
+      aria-label={$t('line.skills.levels.new')}
+      placeholder={$t('line.skills.levels.new')}
+    />
+    <button type="submit" class="secondary">{$t('line.skills.levels.add')}</button>
+  </form>
+  {#if error}
+    <p class="field-error" role="alert">{$t(error, { path: $t('line.skills.name') })}</p>
+  {/if}
+  <div class="actions">
+    <button type="button" class="primary" onclick={() => levelsDialog?.close()}
+      >{$t('line.skills.done')}</button
+    >
+  </div>
+</dialog>
+
+<dialog bind:this={mergeDialog} aria-labelledby="{uid}-merge">
+  <h2 id="{uid}-merge">{$t('line.skills.merge.pick', { skill: nameOf(mergeFrom) })}</h2>
+  <div class="field">
+    <label for="{uid}-merge-into">{$t('line.skills.mergeInto')}</label>
+    <select id="{uid}-merge-into" bind:value={mergeInto}>
+      <option value=""></option>
+      {#each families as f (f.id)}
+        <optgroup label={f.name}>
+          {#each allSkills.filter((s) => s.familyId === f.id && s.id !== mergeFrom) as s (s.id)}
+            <option value={s.id}>{s.name}</option>
+          {/each}
+        </optgroup>
+      {/each}
+    </select>
+  </div>
+  <div class="actions">
+    <button type="button" onclick={() => mergeDialog?.close()}>{$t('dialog.cancel')}</button>
+    <button
+      type="button"
+      class="primary"
+      disabled={!mergeInto}
+      onclick={() => {
+        mergeDialog?.close();
+        merging = true;
+      }}>{$t('line.skills.mergeShort')}</button
+    >
+  </div>
+</dialog>
 
 <dialog
   bind:this={holdersDialog}
@@ -505,11 +624,17 @@
     font-size: 0.875rem;
     color: var(--text-muted);
   }
-  .row {
+  .toolbar,
+  .inline-add {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.5rem 0.75rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .search,
+  .inline-add input {
+    flex: 1 1 14rem;
+    min-width: 0;
   }
   .field {
     display: flex;
@@ -517,62 +642,111 @@
     gap: 0.25rem;
     min-width: 0;
   }
-  .grow {
-    flex: 1 1 12rem;
-  }
   .family {
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: var(--space);
+    padding: 0.5rem var(--space) 0.75rem;
   }
   .head {
+    display: flex;
     align-items: center;
-  }
-  .levels h3 {
-    margin: 0 0 0.25rem;
-    font-size: 1rem;
+    gap: 0.5rem;
+    min-height: 44px;
   }
   .head h3 {
     margin: 0;
-    font-size: 1rem;
-    flex: 1 1 auto;
+    font-size: 1.0625rem;
+    font-weight: 600;
   }
-  .head input {
-    flex: 0 1 14rem;
+  .count {
+    flex: 1 1 auto;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .rename {
+    flex: 1 1 12rem;
     min-width: 0;
   }
+  .rename.title {
+    flex: 0 1 20rem;
+    font-weight: 600;
+  }
   .skills,
+  .levels,
   .people {
     list-style: none;
-    margin: 0.5rem 0 0;
+    margin: 0.25rem 0 0;
     padding: 0;
   }
   .skills li {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem 0.6rem;
-    padding: 0.4rem 0;
-    border-bottom: 1px solid var(--border);
+    gap: 0.25rem 0.75rem;
+    min-height: 44px;
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--border);
   }
-  .skills input {
-    flex: 1 1 10rem;
+  .main {
+    flex: 1 1 auto;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 1rem;
   }
-  .usage {
+  .name {
+    flex: 1 1 12rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .meta {
     font-size: 0.85rem;
     color: var(--text-muted);
-    min-width: 12rem;
-    text-align: end;
     font-variant-numeric: tabular-nums;
   }
-  .spread {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
+  :global(#app) .catalog button.link {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  :global(#app) .catalog button.link:hover {
+    text-decoration: underline;
+  }
+  :global(#app) .catalog button.link.add {
+    min-height: 44px;
+    margin-top: 0.15rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .short {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--danger);
+    white-space: nowrap;
+  }
+  .levels li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0;
+  }
+  .levels input {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .icon {
     min-width: 44px;
+  }
+  dialog button.danger {
+    color: var(--danger);
+  }
+  .inline-add {
+    margin: 0.5rem 0 0;
   }
   .people li {
     display: flex;
@@ -583,17 +757,6 @@
   .people select {
     flex: 0 1 10rem;
     min-width: 0;
-  }
-  .short {
-    font-size: 0.85rem;
-    color: var(--danger);
-    font-weight: 600;
-  }
-  .add {
-    margin-top: 0.75rem;
-  }
-  .catalog button.danger {
-    color: var(--danger);
   }
   dialog {
     width: min(32rem, calc(100vw - 2 * var(--space)));
@@ -612,6 +775,12 @@
     margin-top: 0;
     font-size: 1.25rem;
   }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+  }
   .picks {
     margin-top: 0.5rem;
   }
@@ -628,15 +797,6 @@
     align-items: center;
     gap: 0.5rem;
     min-height: 44px;
-  }
-  @media (max-width: 40rem) {
-    .head input {
-      flex-basis: 100%;
-    }
-    .usage {
-      min-width: 0;
-      text-align: start;
-    }
   }
   .actions {
     display: flex;
