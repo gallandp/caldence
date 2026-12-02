@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { areaLevel, defaultAreaLevel, productLevelIndex } from '../../core/productLevels';
   import { tick } from 'svelte';
   import { get } from 'svelte/store';
-  import { applyTemplate, type Template } from '../../core/template';
+  import { applyTemplate, joinedArea, type Template } from '../../core/template';
   import { builtinTemplate, type BuiltinTemplateId } from '../../data/templates';
   import { locale, translate as t } from '../../i18n';
   import { activeTeamId, localToday, workspace } from '../state/workspace';
@@ -27,6 +28,19 @@
     dialog?.showModal();
   }
 
+  // Nested areas (#541): a template's new area can go inside an area of a higher level.
+  let inArea = $state('');
+  const hosts = $derived.by(() => {
+    const ws = $workspace;
+    const lowest = productLevelIndex(ws.settings, defaultAreaLevel(ws.settings));
+    return ws.areas.filter(
+      (a) => productLevelIndex(ws.settings, areaLevel(ws.settings, a)) < lowest,
+    );
+  });
+  /** The team joins an existing area of the same template: no new area to place. */
+  const joins = $derived(!!target && !!joinedArea($workspace, target));
+  const placeable = $derived(!!target?.area && !joins && hosts.length > 0);
+
   function close() {
     dialog?.close();
     target = null;
@@ -43,7 +57,11 @@
     }
     const template = target;
     const result = workspace.apply((ws) =>
-      applyTemplate(ws, template, { name: trimmed, today: localToday() }),
+      applyTemplate(ws, template, {
+        name: trimmed,
+        today: localToday(),
+        ...(inArea && !joins ? { inArea } : {}),
+      }),
     );
     if (!result.ok) {
       const first = result.errors[0];
@@ -67,6 +85,17 @@
 >
   <h2 id="{uid}-dialog-h">{$t('templates.dialog.title', { name: target?.name ?? '' })}</h2>
   <form onsubmit={submit}>
+    {#if placeable}
+      <div class="field">
+        <label for="{uid}-dialog-in">{$t('area.dialog.parent')}</label>
+        <select id="{uid}-dialog-in" bind:value={inArea}>
+          <option value="">{$t('area.dialog.parent.none')}</option>
+          {#each hosts as a (a.id)}
+            <option value={a.id}>{a.name}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
     <div class="field">
       <label for="{uid}-dialog-name">{$t('templates.teamName')}</label>
       <input

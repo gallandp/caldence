@@ -31,6 +31,24 @@ test('a file at the target scale opens and renders within budget', async ({ page
   test.setTimeout(120_000);
   const ws = lineExampleWorkspace('en');
   ws.view = { unit: '@organisation', page: 'help' };
+  // One extra product level (#541): every platform sits in one of two portfolios.
+  ws.settings.productLevels = [{ id: 'pf', name: 'Portfolio' }, { id: 'area' }, { id: 'team' }];
+  const half = Math.ceil(ws.areas.length / 2);
+  const portfolio = (id: string, name: string) => ({
+    id,
+    name,
+    level: 'pf',
+    teamIds: [],
+    members: [],
+    memberHours: {},
+    cycles: [],
+    events: [],
+  });
+  ws.areas.forEach((a, i) => {
+    a.level = 'area';
+    a.parentId = i < half ? 'pf-north' : 'pf-south';
+  });
+  ws.areas.push(portfolio('pf-north', 'North'), portfolio('pf-south', 'South'));
   await useFileFallback(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeEnabled();
