@@ -206,7 +206,11 @@
               </span>
             </th>
             {#if lineColumn}
-              <td class="unit">{unitName.get(r.person.lineUnitId ?? '') ?? ''}</td>
+              <td class="unit">
+                {r.person.lineUnitId === undefined
+                  ? $t('line.staff.noUnit', { team: $levels.lineTeam })
+                  : (unitName.get(r.person.lineUnitId) ?? '')}
+              </td>
             {/if}
             <td class="skills">
               <span class="chips">

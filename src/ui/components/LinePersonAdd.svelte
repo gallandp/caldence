@@ -3,13 +3,14 @@
   import { addItem } from '../../core/edit';
   import { LIMITS } from '../../core/limits';
   import { updateLinePerson } from '../../core/lineEdit';
-  import type { LineUnit, Workspace } from '../../core/model';
-  import { translate as t } from '../../i18n';
+  import { lineRootName, ORG_UNIT, type LineUnit, type Workspace } from '../../core/model';
+  import { nameKey } from '../../core/staffImport';
+  import { levels, translate as t } from '../../i18n';
   import { workspace } from '../state/workspace';
 
   /**
    * Adds a person to a line unit (#316): someone of the file who is in no line unit yet, or a new
-   * name. Their contract share is set here; skills follow in the person's row.
+   * name. A new name the file already has is that person (#561), never a duplicate. Their contract share is set here; skills follow in the person's row.
    */
   let { unit, returnFocus }: { unit: LineUnit; returnFocus?: () => void } = $props();
   const uid = $props.id();
@@ -20,6 +21,7 @@
   let name = $state('');
   let contract = $state<string | number>('1');
   let error = $state('');
+  let errorArgs = $state<Record<string, string>>({});
 
   const free = $derived(
     $workspace.people
@@ -46,6 +48,20 @@
     if (personId === NEW && name.trim() === '') {
       error = 'team.error.empty';
       return;
+    }
+    // One person pool (#561): a name the file already has means that person, not a second one.
+    if (personId === NEW) {
+      const same = $workspace.people.find((p) => nameKey(p.name) === nameKey(name));
+      if (same && same.lineUnitId !== undefined) {
+        const unitName =
+          same.lineUnitId === ORG_UNIT
+            ? lineRootName($workspace, $levels.org)
+            : ($workspace.lineUnits?.find((u) => u.id === same.lineUnitId)?.name ?? '');
+        errorArgs = { name: same.name, unit: unitName };
+        error = 'line.person.add.taken';
+        return;
+      }
+      if (same) personId = same.id;
     }
     const fields = { lineUnitId: unit.id, contractFte: fte === 1 ? null : fte };
     const result = workspace.apply((ws) => {
@@ -101,7 +117,7 @@
       />
     </div>
     {#if error}
-      <p class="field-error" role="alert">{$t(error, { max: LIMITS.people })}</p>
+      <p class="field-error" role="alert">{$t(error, { max: LIMITS.people, ...errorArgs })}</p>
     {/if}
     <div class="actions">
       <button type="submit" class="primary">{$t('line.person.addConfirm')}</button>

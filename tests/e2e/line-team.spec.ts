@@ -268,6 +268,32 @@ test('a person is added directly at the line root, e.g. the managing director', 
   await expect(row.locator('td.unit')).toHaveText('Velmora GmbH');
 });
 
+test('a product member without line unit is listed and added, not created twice (#561)', async ({
+  page,
+}) => {
+  const ws = lineWorkspace();
+  ws.lineName = 'Velmora GmbH';
+  (ws.people as unknown[]).push({ id: 'person-ria', name: 'Ria Volk' });
+  await openWorkspaceFile(page, ws, 'line.caldence.json');
+  await toWorld(page, 'Line');
+  await showView(page, 'Staff');
+  const view = panel(page, 'Staff');
+  const row = view.locator('tbody tr').filter({ hasText: 'Ria Volk' });
+  await expect(row.locator('td.unit')).toHaveText(/^No /);
+  await view.getByRole('button', { name: '+ Person' }).click();
+  const add = page.getByRole('dialog', { name: 'Add a person to Velmora GmbH' });
+  await add.getByLabel('Name of the person').fill(' ria volk ');
+  await add.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(add).toBeHidden();
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('td.unit')).toHaveText('Velmora GmbH');
+  // Someone already in a unit is not added a second time.
+  await view.getByRole('button', { name: '+ Person' }).click();
+  await add.getByLabel('Name of the person').fill('Ria Volk');
+  await add.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(add.getByRole('alert')).toContainText('already in Velmora GmbH');
+});
+
 test('people at the line root stay when the last line unit is deleted (#420)', async ({ page }) => {
   const ws = lineWorkspace();
   ws.lineName = 'Velmora GmbH';
