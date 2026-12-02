@@ -96,7 +96,9 @@ describe('people directly at the line root', () => {
     expect(hasLine(left)).toBe(true);
     expect(knownUnit(left, LINE_ROOT)).toBe(true);
     expect(staffRows(left, ORG_UNIT, []).map((r) => r.person.name)).toEqual(['Hans Peter']);
-    expect(hasLine(removeLineUnit(ws1, unitId))).toBe(false);
+    // A named line stays a line without units (#567); an unnamed one is gone.
+    expect(hasLine(removeLineUnit(ws1, unitId))).toBe(true);
+    expect(hasLine(removeLineUnit({ ...ws1, lineName: undefined }, unitId))).toBe(false);
   });
 });
 

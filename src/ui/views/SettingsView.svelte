@@ -2,13 +2,21 @@
   import { onMount, tick } from 'svelte';
   import { addCustomRegion, removeCustomRegion, updateSettings } from '../../core/edit';
   import { LEVEL_PRESETS, type LevelPreset } from '../../core/levels';
-  import { levelWords, lineLevelWord } from '../../i18n/levels';
+  import { levelWords, lineLevelWord, productLevelWord } from '../../i18n/levels';
   import { lineLevels } from '../../core/lineLevels';
   import { newLineLevelId, setLineLevels } from '../../core/lineEdit';
+  import { newProductLevelId, setProductLevels } from '../../core/productEdit';
+  import { areaLevel, productLevels } from '../../core/productLevels';
+  import type { ProductLevel } from '../../core/model';
   import { lineKind } from '../../core/lineStaff';
   import { DEFAULT_CONTEXT_SWITCH, MIN_CONTEXT_SWITCH } from '../../core/contextSwitch';
   import { LIMITS } from '../../core/limits';
-  import { lineRootName, type LineLevel, type Settings } from '../../core/model';
+  import {
+    hasLine as fileHasLine,
+    lineRootName,
+    type LineLevel,
+    type Settings,
+  } from '../../core/model';
   import { isBuiltinRegion, resolveRegion, validateRegion } from '../../core/regions';
   import type { ValidationError } from '../../core/validate';
   import { schoolHolidayGap } from '../../core/views';
@@ -307,9 +315,7 @@
   }
 
   /** The line's levels (#316, #408), offered once the file has a line. */
-  const hasLine = $derived(
-    ($workspace.lineUnits?.length ?? 0) > 0 || settings.lineLevels !== undefined,
-  );
+  const hasLine = $derived(fileHasLine($workspace) || settings.lineLevels !== undefined);
   const lineList = $derived(lineLevels(settings));
   /** The root of the line as the overview shows it (#7), with the level word if it has a name. */
   const rootLabel = $derived.by(() => {
@@ -384,6 +390,65 @@
     const on = (event.currentTarget as HTMLInputElement).checked;
     next[0] = { ...next[0]!, company: on || undefined };
     setLines(next);
+  }
+
+  /** The product organisation's levels (#541): area levels top-down, the team level last. */
+  const productList = $derived(productLevels(settings));
+  const productUse = $derived.by(() => {
+    const use: Record<string, number> = {};
+    for (const a of $workspace.areas) {
+      const k = areaLevel(settings, a);
+      use[k] = (use[k] ?? 0) + 1;
+    }
+    return use;
+  });
+  let productError = $state('');
+  let productInputs: HTMLInputElement[] = $state([]);
+  const productWord = (id: string) => productLevelWord($levelStore, settings, id);
+  function setProducts(next: ProductLevel[]): boolean {
+    const result = workspace.apply((ws) => setProductLevels(ws, next));
+    const first = result.ok ? undefined : result.errors[0];
+    productError = !first
+      ? ''
+      : first.path.startsWith('areas')
+        ? 'settings.productLevels.conflict'
+        : first.key;
+    return result.ok;
+  }
+  const productCopy = () => productList.map((l) => ({ ...l }));
+  function onProductName(i: number, event: Event) {
+    const next = productCopy();
+    const input = event.currentTarget as HTMLInputElement;
+    next[i] = { ...next[i]!, name: input.value.trim() || undefined };
+    if (!setProducts(next)) input.value = productList[i]!.name ?? '';
+  }
+  function moveProduct(i: number, by: -1 | 1) {
+    const next = productCopy();
+    const [l] = next.splice(i, 1);
+    next.splice(i + by, 0, l!);
+    const id = l!.id;
+    if (setProducts(next))
+      tick().then(() => {
+        const at = (dir: string) =>
+          document.querySelector<HTMLButtonElement>(`[data-pmove="${id}:${dir}"]:not(:disabled)`);
+        (at(by < 0 ? 'up' : 'down') ?? at(by < 0 ? 'down' : 'up'))?.focus();
+      });
+  }
+  function removeProduct(i: number) {
+    const next = productCopy();
+    next.splice(i, 1);
+    if (setProducts(next)) tick().then(() => productInputs[Math.max(0, i - 1)]?.focus());
+  }
+  function addProduct() {
+    const next = productCopy();
+    const name = $t('settings.lineLevels.new', { n: 1 });
+    // New levels go on top: a portfolio or train above today's areas.
+    next.unshift({ id: newProductLevelId($workspace), name });
+    if (setProducts(next))
+      tick().then(() => {
+        productInputs[0]?.focus();
+        productInputs[0]?.select();
+      });
   }
 
   // A setting of this browser, like the theme: switching it does not change the file (#337).
@@ -705,6 +770,93 @@
           {/each}
         </div>
       {/if}
+      <section class="line-levels" aria-labelledby="product-levels-title">
+        <h4 id="product-levels-title">{$t('settings.productLevels.title')}</h4>
+        <p class="help">{$t('settings.productLevels.help')}</p>
+        <ol class="levels">
+          {#each productList as level, i (level.id)}
+            {@const used = productUse[level.id] ?? 0}
+            {@const team = level.id === 'team' || level.id === 'area'}
+            <li>
+              <span class="step" aria-hidden="true">{i + 1}</span>
+              <div class="level-main">
+                {#if team}
+                  <span class="fixed">{productWord(level.id)}</span>
+                  <span class="use"
+                    >{$t(
+                      level.id === 'team'
+                        ? 'settings.productLevels.team'
+                        : 'settings.productLevels.builtIn',
+                    )}</span
+                  >
+                {:else}
+                  <label class="sr-only" for="set-product-{level.id}"
+                    >{$t('settings.productLevels.name', { n: i + 1 })}</label
+                  >
+                  <input
+                    id="set-product-{level.id}"
+                    type="text"
+                    maxlength={LIMITS.textChars}
+                    placeholder={productWord(level.id)}
+                    value={level.name ?? ''}
+                    bind:this={productInputs[i]}
+                    aria-describedby="product-use-{level.id}"
+                    onchange={(e) => onProductName(i, e)}
+                  />
+                  <span class="use" id="product-use-{level.id}">
+                    {used === 0
+                      ? $t('settings.productLevels.unused')
+                      : $t(
+                          used === 1
+                            ? 'settings.productLevels.used.one'
+                            : 'settings.productLevels.used',
+                          { n: used },
+                        )}
+                  </span>
+                {/if}
+              </div>
+              {#if level.id !== 'team'}
+                <div class="level-actions">
+                  <button
+                    type="button"
+                    data-pmove="{level.id}:up"
+                    aria-label={$t('settings.lineLevels.up', { name: productWord(level.id) })}
+                    disabled={i === 0}
+                    onclick={() => moveProduct(i, -1)}><span aria-hidden="true">↑</span></button
+                  >
+                  <button
+                    type="button"
+                    data-pmove="{level.id}:down"
+                    aria-label={$t('settings.lineLevels.down', { name: productWord(level.id) })}
+                    disabled={i >= productList.length - 2}
+                    onclick={() => moveProduct(i, 1)}><span aria-hidden="true">↓</span></button
+                  >
+                  <button
+                    type="button"
+                    aria-label={$t('settings.lineLevels.remove', { name: productWord(level.id) })}
+                    disabled={used > 0 || productList.length <= 2}
+                    onclick={() => removeProduct(i)}><span aria-hidden="true">✕</span></button
+                  >
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+        {#if productError}
+          <p class="field-error" role="alert">
+            {$t(productError, { path: $t('settings.productLevels.title') })}
+          </p>
+        {/if}
+        <button
+          type="button"
+          class="secondary add-level"
+          disabled={productList.length >= LIMITS.productLevels}
+          onclick={addProduct}
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{$t(
+            'settings.productLevels.add',
+          )}</button
+        >
+      </section>
       {#if hasLine}
         <section class="line-levels" aria-labelledby="line-levels-title">
           <h4 id="line-levels-title">{$t('settings.lineLevels.title')}</h4>

@@ -1,6 +1,7 @@
 import { isValidDate, isValidTime } from './date';
 import { LEVEL_PRESETS } from './levels';
 import { BUILT_IN_LINE_LEVELS, DEFAULT_LINE_LEVELS } from './lineLevels';
+import { BUILT_IN_PRODUCT_LEVELS, DEFAULT_PRODUCT_LEVELS, TEAM_LEVEL } from './productLevels';
 import { inYearRange, latestHorizonEnd, LIMITS } from './limits';
 import { migrate } from './migrate';
 import { CURRENT_SCHEMA, FORMAT2_SCHEMA_BASE, ORG_UNIT, type Workspace } from './model';
@@ -184,6 +185,7 @@ function checkSettings(c: Checker, v: unknown): void {
   if (s.hourlyRate !== undefined)
     c.num(s, 'hourlyRate', p, { min: 0, exclusive: true, max: LIMITS.hourlyRate });
   checkLineLevels(c, s);
+  checkProductLevels(c, s);
   if (s.levelNames !== undefined) {
     const n = c.obj(s.levelNames, 'settings.levelNames');
     if (n && n.preset !== undefined) {
@@ -232,6 +234,64 @@ function checkLineLevels(c: Checker, s: Obj): void {
     if (o.company !== undefined && typeof o.company !== 'boolean')
       c.err(`${q}.company`, 'error.type');
     if (o.company === true && i !== 0) c.err(`${q}.company`, 'error.line.companyLevelTop');
+  });
+}
+
+/** Own product levels (#541): named, at most LIMITS.productLevels, the last one the team level. */
+function checkProductLevels(c: Checker, s: Obj): void {
+  if (s.productLevels === undefined) return;
+  const p = 'settings.productLevels';
+  const list = c.arr(s.productLevels, p, LIMITS.productLevels);
+  if (!list) return;
+  c.ids(list, p);
+  const last = list.at(-1);
+  if (!isObj(last) || last.id !== TEAM_LEVEL) c.err(p, 'error.product.teamLevelLast');
+  const names = new Set<string>();
+  c.each(list, p, (o, q) => {
+    const builtIn = (BUILT_IN_PRODUCT_LEVELS as readonly unknown[]).includes(o.id);
+    if (o.name !== undefined || !builtIn) c.str(o, 'name', q);
+    if (isStr(o.name)) {
+      const key = o.name.trim().toLowerCase();
+      if (!builtIn && key === '') c.err(`${q}.name`, 'error.required');
+      if (key !== '' && names.has(key)) c.err(`${q}.name`, 'error.name.duplicate');
+      names.add(key);
+    }
+  });
+}
+
+/** The area level ids of raw settings, top-down (#541): every level above the team level. */
+function rawAreaLevels(settings: unknown): string[] {
+  const own =
+    isObj(settings) && Array.isArray(settings.productLevels) ? settings.productLevels : undefined;
+  const list = own && own.length > 0 ? own : DEFAULT_PRODUCT_LEVELS;
+  return list.map((l) => (isObj(l) && isStr(l.id) ? l.id : '')).filter((id) => id !== TEAM_LEVEL);
+}
+
+/**
+ * Nested areas (#541): a parent is a known area, an area's level is a known area level and lower
+ * than its parent's, and no area sits inside itself.
+ */
+function checkAreaNesting(c: Checker, areas: unknown[], settings: unknown): void {
+  const levels = rawAreaLevels(settings);
+  const byId = new Map<string, Obj>();
+  for (const a of areas) if (isObj(a) && isStr(a.id)) byId.set(a.id, a);
+  const levelOf = (a: Obj): number =>
+    levels.indexOf(isStr(a.level) ? a.level : (levels.at(-1) ?? ''));
+  areas.forEach((a, i) => {
+    if (!isObj(a)) return;
+    const p = `areas.${i}`;
+    if (a.level !== undefined && !(isStr(a.level) && levels.includes(a.level)))
+      c.err(`${p}.level`, 'error.product.levelUnknown');
+    if (a.parentId === undefined) return;
+    const above = isStr(a.parentId) ? byId.get(a.parentId) : undefined;
+    if (!above) return c.err(`${p}.parentId`, 'error.ref.unknown');
+    if (levelOf(above) >= levelOf(a)) c.err(`${p}.level`, 'error.product.levelOrder');
+    let depth = 1;
+    for (let at: Obj | undefined = above; at;) {
+      if (at === a) return c.err(`${p}.parentId`, 'error.product.cycle');
+      if (++depth > levels.length + 1) return c.err(`${p}.parentId`, 'error.product.cycle');
+      at = isStr(at.parentId) ? byId.get(at.parentId) : undefined;
+    }
   });
 }
 
@@ -837,6 +897,7 @@ export function validate(input: unknown): Result<Workspace> {
   const claimed = new Set<string>();
   const known = { roles: roleIds, people: personIds, categories: categoryIds, teams: teamIds };
   c.each(areas, 'areas', (a, p) => checkArea(c, a, p, known, claimed));
+  checkAreaNesting(c, areas, w.settings);
 
   if (w.organisation !== undefined) {
     const o = c.obj(w.organisation, 'organisation');

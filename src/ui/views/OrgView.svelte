@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { areaLevel, childAreas, teamsBelow } from '../../core/productLevels';
+  import { productLevelWord } from '../../i18n/levels';
   import { areaOf, orgName, type Area, type Cadence, type Team } from '../../core/model';
   import { levels, translate as t } from '../../i18n';
   import { initials } from '../avatar';
@@ -37,9 +39,9 @@
 
   const areaMeta = (area: Area, teams: Team[]) =>
     [
-      $levels.area,
+      productLevelWord($levels, ws.settings, areaLevel(ws.settings, area)),
       area.cadence ? cadenceText(area.cadence) : '',
-      teamsText(teams.length),
+      teamsText(teamsBelow(ws, area).length),
       peopleText(peopleIn([area, ...teams])),
     ]
       .filter(Boolean)
@@ -59,6 +61,37 @@
       .join(' · '),
   );
 </script>
+
+{#snippet areaNode(area: Area)}
+  {@const teams = teamsOf(area.teamIds)}
+  {@const nested = childAreas(ws, area.id)}
+  {@const gaps = gapsIn(area, teams)}
+  <button type="button" class="node area" onclick={() => onOpen(area.id)}>
+    <span class="badge" aria-hidden="true"><AreaIcon /></span>
+    <span class="text">
+      <span class="title">{area.name}</span>
+      <span class="meta">{areaMeta(area, teams)}</span>
+      {#if hasOwnerRoles(ws)}<span class="owners-row">
+          <OwnerAvatars unit={area} names />
+          {#if gaps > 0}
+            <span class="gaps"
+              >{$t(gaps === 1 ? 'owner.gaps.one' : 'owner.gaps.other', {
+                n: gaps,
+              })}</span
+            >
+          {/if}
+        </span>{/if}
+    </span>
+  </button>
+  {#if teams.length > 0 || nested.length > 0}
+    <ul class="kids">
+      {#each nested as child (child.id)}<li class="nested">{@render areaNode(child)}</li>{/each}
+      {#each teams as team (team.id)}{@render teamCard(team)}{/each}
+    </ul>
+  {:else}
+    <p class="empty">{$t('org.emptyArea')}</p>
+  {/if}
+{/snippet}
 
 {#snippet teamCard(team: Team)}
   <li>
@@ -94,35 +127,8 @@
           <p class="hint">{$t('org.noAreas')}</p>
         {/if}
         <ul class="columns">
-          {#each ws.areas as area (area.id)}
-            {@const teams = teamsOf(area.teamIds)}
-            {@const gaps = gapsIn(area, teams)}
-            <li class="column">
-              <button type="button" class="node area" onclick={() => onOpen(area.id)}>
-                <span class="badge" aria-hidden="true"><AreaIcon /></span>
-                <span class="text">
-                  <span class="title">{area.name}</span>
-                  <span class="meta">{areaMeta(area, teams)}</span>
-                  {#if hasOwnerRoles(ws)}<span class="owners-row">
-                      <OwnerAvatars unit={area} names />
-                      {#if gaps > 0}
-                        <span class="gaps"
-                          >{$t(gaps === 1 ? 'owner.gaps.one' : 'owner.gaps.other', {
-                            n: gaps,
-                          })}</span
-                        >
-                      {/if}
-                    </span>{/if}
-                </span>
-              </button>
-              {#if teams.length > 0}
-                <ul class="kids">
-                  {#each teams as team (team.id)}{@render teamCard(team)}{/each}
-                </ul>
-              {:else}
-                <p class="empty">{$t('org.emptyArea')}</p>
-              {/if}
-            </li>
+          {#each childAreas(ws) as area (area.id)}
+            <li class="column">{@render areaNode(area)}</li>
           {/each}
           {#if ungrouped.length > 0}
             <li class="column loose">
@@ -139,6 +145,10 @@
 </div>
 
 <style>
+  /* A nested area (#541) sits among its parent's teams with its own teams below it. */
+  .nested > :global(.node.area) {
+    margin-top: 0.25rem;
+  }
   .owners-row {
     display: flex;
     flex-wrap: wrap;

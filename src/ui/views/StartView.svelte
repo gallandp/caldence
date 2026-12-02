@@ -306,16 +306,18 @@
     font-weight: 600;
     color: var(--tone);
   }
+  /* Flex centres the arrow on the text box itself, so it stays centred whatever the font's metrics. */
   .last {
+    display: inline-flex;
+    align-items: center;
     white-space: nowrap;
   }
   /* Inline, so the arrow follows the last word when the text wraps. */
   .does svg {
-    display: inline-block;
+    flex: none;
     width: 0.95rem;
     height: 0.95rem;
     margin-inline-start: 0.3rem;
-    vertical-align: -0.15em;
     fill: none;
     stroke: currentColor;
     stroke-width: 2.2;
