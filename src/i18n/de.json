@@ -1879,6 +1879,8 @@
   "matrix.title": "Matrix",
   "matrix.subtitle.product": "Spalten: {name}. Zeilen: die Linie, soweit sie dort mitarbeitet.",
   "matrix.subtitle.line": "Zeilen: {name}. Spalten: alle {teams}, ohne Zusage blass.",
+  "matrix.columnsBy": "Produkte gruppieren nach",
+  "matrix.columnsBy.own": "Eigener Bereich",
   "matrix.people": "Personen zeigen",
   "matrix.fold": "Personen von {name} ausblenden",
   "matrix.unfold": "Personen von {name} zeigen",

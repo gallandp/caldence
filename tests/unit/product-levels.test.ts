@@ -149,3 +149,30 @@ describe('nested areas (#541)', () => {
     expect(capacity(ws, 'p1', 'tr')).toBe(inTrain);
   });
 });
+
+describe('nested areas in the matrix and the export (#541)', () => {
+  it('matrix columns group by the chosen product level', async () => {
+    const { buildMatrix } = await import('../../src/core/matrix');
+    const ws = nested();
+    const own = buildMatrix(ws, 'pf', 'product');
+    expect(own.groups.map((g) => g.area?.id)).toEqual(['pf', 'tr']);
+    const top = buildMatrix(ws, 'pf', 'product', '', 'pl1');
+    expect(top.groups.map((g) => [g.area?.id, g.columns.length])).toEqual([['pf', 3]]);
+  });
+
+  it('the structure export has one column per area level', async () => {
+    const { structureSheets } = await import('../../src/core/structureSheets');
+    const ws = nested();
+    const sheets = structureSheets(ws, {
+      t: (k) => k,
+      repeats: () => '',
+      percent: (n) => String(n),
+      levelWord: (id) => ({ pl1: 'Portfolio', pl2: 'Train' })[id] ?? id,
+    });
+    expect(sheets[0]!.columns.slice(0, 3)).toEqual(['Portfolio', 'Train', 'xlsx.col.team']);
+    const teamA = sheets[0]!.rows.find((r) => r[2] === ws.teams[0]!.name)!;
+    expect(teamA.slice(0, 2)).toEqual(['Norden', 'Kestrel']);
+    const teamC = sheets[0]!.rows.find((r) => r[2] === 'Team C')!;
+    expect(teamC.slice(0, 2)).toEqual(['Norden', null]);
+  });
+});

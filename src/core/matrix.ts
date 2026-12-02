@@ -1,3 +1,4 @@
+import { areaLevel, teamAreas, teamsBelow } from './productLevels';
 import { freeFte } from './line';
 import {
   ORG_UNIT,
@@ -100,7 +101,10 @@ function openDemand(ws: Workspace, team: Team): number | undefined {
 function shownTeams(ws: Workspace, selection: string, world: MatrixWorld): Team[] {
   if (world === 'line' || selection === ORG_UNIT) return ws.teams;
   const area = ws.areas.find((a) => a.id === selection);
-  if (area) return ws.teams.filter((t) => area.teamIds.includes(t.id));
+  if (area) {
+    const below = new Set(teamsBelow(ws, area));
+    return ws.teams.filter((t) => below.has(t.id));
+  }
   return ws.teams.filter((t) => t.id === selection);
 }
 
@@ -125,6 +129,8 @@ export function buildMatrix(
   world: MatrixWorld,
   /** The name of the line's root, for the people who sit directly there. */
   rootName = lineRootName(ws, ''),
+  /** Group the columns by the areas of this product level (#541); default: each product's area. */
+  columnLevel?: string,
 ): Matrix {
   const hpw = ws.settings.hoursPerWeek;
   const teams = shownTeams(ws, selection, world);
@@ -222,10 +228,25 @@ export function buildMatrix(
   });
   const groups: MatrixGroup[] = [];
   const grouped = new Set<string>();
+  // Columns group under their own area, or with a chosen level (#541) under the area of that level
+  // above them; products with no area there go into the last group.
+  const groupOf = (teamId: string): Area | undefined => {
+    const chain = teamAreas(ws, teamId);
+    return columnLevel === undefined
+      ? chain[0]
+      : chain.find((a) => areaLevel(ws.settings, a) === columnLevel);
+  };
+  const byArea = new Map<string, Team[]>();
+  for (const t of ws.teams) {
+    if (!teamIds.has(t.id)) continue;
+    const area = groupOf(t.id);
+    if (!area) continue;
+    let list = byArea.get(area.id);
+    if (!list) byArea.set(area.id, (list = []));
+    list.push(t);
+  }
   for (const area of ws.areas) {
-    const cols = ws.teams
-      .filter((t) => area.teamIds.includes(t.id) && teamIds.has(t.id))
-      .map((t) => column(t, area));
+    const cols = (byArea.get(area.id) ?? []).map((t) => column(t, area));
     for (const c of cols) grouped.add(c.team.id);
     if (cols.length > 0) groups.push({ area, columns: cols });
   }

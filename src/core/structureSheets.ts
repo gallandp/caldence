@@ -1,3 +1,11 @@
+import {
+  areaAncestors,
+  areaLevel,
+  areaLevels,
+  childAreas,
+  parentArea,
+  teamsBelow,
+} from './productLevels';
 import { personCompanyId } from './lineStaff';
 import { effectiveDuration } from './recurrence';
 import {
@@ -21,6 +29,8 @@ export interface SheetText {
   repeats: (event: CalEvent, unit: Team) => string;
   /** A share of a meeting, e.g. 0.5 → "50%". */
   percent: (share: number) => string;
+  /** The word of a product level (#541), for one column per area level. */
+  levelWord?: (id: string) => string;
 }
 
 /** A unit in file order: each area followed by its teams, then the teams outside any area. */
@@ -31,13 +41,16 @@ interface Row {
 
 function unitsInOrder(ws: Workspace): Row[] {
   const out: Row[] = [];
-  for (const area of ws.areas) {
+  // Areas depth-first (#541): each area, the areas inside it, then its own teams.
+  const visit = (area: Area) => {
     out.push({ area, team: undefined });
+    for (const child of childAreas(ws, area.id)) visit(child);
     for (const id of area.teamIds) {
       const team = ws.teams.find((x) => x.id === id);
       if (team) out.push({ area, team });
     }
-  }
+  };
+  for (const area of childAreas(ws)) visit(area);
   const grouped = new Set(ws.areas.flatMap((a) => a.teamIds));
   for (const team of ws.teams) if (!grouped.has(team.id)) out.push({ area: undefined, team });
   return out;
@@ -78,14 +91,25 @@ export function structureSheets(
   const { t } = text;
   const units = unitsInOrder(ws);
   const personName = (id: string) => ws.people.find((p) => p.id === id)?.name ?? id;
-  const labels = (r: Row): [Cell, Cell] => [r.area?.name ?? null, r.team?.name ?? null];
+  // One column per area level (#541); a file with one area level keeps its single area column.
+  const levels = areaLevels(ws.settings);
+  const nested = levels.length > 1;
+  const areaCells = (r: Row): Cell[] => {
+    if (!nested) return [r.area?.name ?? null];
+    const chain = r.area ? [r.area, ...areaAncestors(ws, r.area)] : [];
+    return levels.map((l) => chain.find((a) => areaLevel(ws.settings, a) === l.id)?.name ?? null);
+  };
+  const labels = (r: Row): Cell[] => [...areaCells(r), r.team?.name ?? null];
+  const areaHeads = nested
+    ? levels.map((l) => text.levelWord?.(l.id) ?? l.name ?? l.id)
+    : [t('xlsx.col.area')];
 
   const structure: Cell[][] = [];
   for (const r of units) {
     const unit = r.team ?? r.area!;
     const people = peopleOf(ws, unit.members);
     // An area's own row only when it has people or no teams, so empty rows do not pile up.
-    if (people.length === 0 && (r.team || r.area!.teamIds.length === 0)) {
+    if (people.length === 0 && (r.team || teamsBelow(ws, r.area!).length === 0)) {
       structure.push([...labels(r), null, null, null]);
       continue;
     }
@@ -100,9 +124,11 @@ export function structureSheets(
     const unit = r.team ?? r.area!;
     const cadence = r.team?.cadence ?? r.area!.cadence;
     return [
-      r.team ? (r.area?.name ?? null) : null,
+      r.team ? (r.area?.name ?? null) : (r.area && parentArea(ws, r.area)?.name) || null,
       unit.name,
-      t(r.team ? 'xlsx.level.team' : 'xlsx.level.area'),
+      r.team || !nested
+        ? t(r.team ? 'xlsx.level.team' : 'xlsx.level.area')
+        : (text.levelWord?.(areaLevel(ws.settings, r.area!)) ?? t('xlsx.level.area')),
       cadence ? t('team.cadence.kind.' + cadence.kind) : null,
       cadence ? cadence.lengthWeeks : null,
       cadence ? cadence.start : null,
@@ -158,7 +184,7 @@ export function structureSheets(
     {
       name: t('xlsx.sheet.structure'),
       columns: [
-        t('xlsx.col.area'),
+        ...areaHeads,
         t('xlsx.col.team'),
         t('xlsx.col.person'),
         t('xlsx.col.roles'),
@@ -183,7 +209,7 @@ export function structureSheets(
     {
       name: t('xlsx.sheet.meetings'),
       columns: [
-        t('xlsx.col.area'),
+        ...areaHeads,
         t('xlsx.col.team'),
         t('xlsx.col.meeting'),
         t('xlsx.col.category'),

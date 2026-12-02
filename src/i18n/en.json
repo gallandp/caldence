@@ -1879,6 +1879,8 @@
   "matrix.title": "Matrix",
   "matrix.subtitle.product": "Columns: {name}. Rows: the line units working there.",
   "matrix.subtitle.line": "Rows: {name}. Columns: all {teams}, dimmed without a commitment.",
+  "matrix.columnsBy": "Group products by",
+  "matrix.columnsBy.own": "Their own area",
   "matrix.people": "Show people",
   "matrix.fold": "Hide the people of {name}",
   "matrix.unfold": "Show the people of {name}",
