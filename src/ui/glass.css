@@ -1,3 +1,5 @@
+/* Radius scale: controls var(--radius), tiles var(--radius-lg), panes 1.25rem; inner corners
+   are the outer radius minus the padding. Only small status chips stay pills. */
 /* Glassy UI (#531): frosted, floating surfaces over a soft colour backdrop, in the spirit of
    Apple's Liquid Glass. Only colours, radii, blur and shadows change here; layout stays as it is.
    The tokens fall back to solid surfaces without backdrop-filter or with reduced transparency. */
@@ -15,7 +17,6 @@
     :is(
       [role='tabpanel'] > :not(h2, .stack, .eyebrow),
       .stack .card,
-      .content > .bar:not(.context),
       .segmented,
       .kpi,
       .tile,
@@ -52,7 +53,7 @@
       height: calc(100vh - 1.5rem);
       margin-block: 0.75rem;
       border: 1px solid rgb(255 255 255 / 0.1);
-      border-radius: 1.5rem;
+      border-radius: 1.25rem;
       box-shadow: var(--glass-shadow);
     }
   }
@@ -62,34 +63,29 @@
     }
   }
 
-  /* File bar: a pill with name, saved chip and actions. */
+  /* File bar: part of the page, not a floating card (Philipp, 2026-12-02). It sits flush on the
+     backdrop with only a hairline below, so the page header gets the room under it. */
   #app .content > .bar:not(.context) {
-    /* Above the filter bar that follows, so the file menu's panel is not covered (the blur makes
-     the bar its own stacking context). Margin plus padding stay within the old 2rem padding. */
+    /* Above the filter bar that follows, so the file menu's panel is not covered. */
     position: relative;
     z-index: 16;
-    margin: 0.75rem 0.75rem 0;
-    border-radius: 999px;
-    padding-inline: 1.25rem 0.6rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--glass-edge-line);
   }
-  #app .content > .bar:not(.context) .buttons button {
-    border-radius: 999px;
+  /* More air between the file bar and the page title. */
+  #app .content {
+    --head-gap: 1.25rem;
   }
-  @media (max-width: 40rem) {
-    #app .content > .bar:not(.context) {
-      margin: 0.4rem 0.4rem 0;
-      border-radius: 1.25rem;
-      padding: 0.4rem 0.35rem 0.4rem 0.75rem;
+  @media (min-width: 60.0625rem) {
+    #app .content {
+      --head-gap: 2rem;
     }
   }
 
-  /* Segmented controls: a glass track with pill segments. */
+  /* Segmented controls: a glass track; segments keep the shared control radius (concentric). */
   #app .segmented {
     background: var(--glass-2);
-    border-radius: 999px;
-  }
-  #app .segmented button {
-    border-radius: 999px;
   }
 
   /* Phones: the tab bar floats above the bottom edge. */
@@ -97,10 +93,10 @@
     #app .tabbar {
       inset: auto 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
       padding: 0.3rem;
-      border-radius: 1.5rem;
+      border-radius: 1.25rem;
     }
     #app .tabbar button {
-      border-radius: 1.2rem;
+      border-radius: calc(1.25rem - 0.3rem);
     }
   }
 
