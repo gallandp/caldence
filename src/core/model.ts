@@ -379,7 +379,11 @@ export function lineRootName(ws: Workspace, fallback: string): string {
  * then the line root, the line world and the matrix can be chosen.
  */
 export function hasLine(ws: Workspace): boolean {
-  return (ws.lineUnits?.length ?? 0) > 0 || ws.people.some((p) => p.lineUnitId === ORG_UNIT);
+  return (
+    (ws.lineUnits?.length ?? 0) > 0 ||
+    !!ws.lineName?.trim() ||
+    ws.people.some((p) => p.lineUnitId === ORG_UNIT)
+  );
 }
 
 /** Line units by id, with the line's root for the people who sit directly there. */

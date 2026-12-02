@@ -8,7 +8,12 @@
   import { lineKind } from '../../core/lineStaff';
   import { DEFAULT_CONTEXT_SWITCH, MIN_CONTEXT_SWITCH } from '../../core/contextSwitch';
   import { LIMITS } from '../../core/limits';
-  import { lineRootName, type LineLevel, type Settings } from '../../core/model';
+  import {
+    hasLine as fileHasLine,
+    lineRootName,
+    type LineLevel,
+    type Settings,
+  } from '../../core/model';
   import { isBuiltinRegion, resolveRegion, validateRegion } from '../../core/regions';
   import type { ValidationError } from '../../core/validate';
   import { schoolHolidayGap } from '../../core/views';
@@ -307,9 +312,7 @@
   }
 
   /** The line's levels (#316, #408), offered once the file has a line. */
-  const hasLine = $derived(
-    ($workspace.lineUnits?.length ?? 0) > 0 || settings.lineLevels !== undefined,
-  );
+  const hasLine = $derived(fileHasLine($workspace) || settings.lineLevels !== undefined);
   const lineList = $derived(lineLevels(settings));
   /** The root of the line as the overview shows it (#7), with the level word if it has a name. */
   const rootLabel = $derived.by(() => {

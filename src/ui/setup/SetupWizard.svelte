@@ -238,7 +238,11 @@
         return bad(`row-${rows.indexOf(filledRows[0]!)}-teams`, 'setup.error.names');
     } else if (mode === 'line') {
       const teams = splitNames(lineTeams);
-      if (teams.length === 0) return bad('line-teams', 'setup.error.names');
+      // Line teams are optional (#567); a new line needs at least a name.
+      if (teams.length === 0 && lineGroup.trim() === '' && lineName.trim() === '')
+        return $workspace.lineName
+          ? bad('line-teams', 'setup.error.names')
+          : bad('line-name', 'setup.error.lineName');
       // Line unit names are unique in a file, the group's too.
       const existing = ($workspace.lineUnits ?? []).map((u) => u.name.trim().toLowerCase());
       const group = lineGroup.trim().toLowerCase();
