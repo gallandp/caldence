@@ -65,6 +65,7 @@
     if (event.key === 'Escape') {
       event.stopPropagation();
       editing = null;
+      error = '';
     }
   }
   function renameCommit(
@@ -72,8 +73,10 @@
     change: (w: Workspace, value: string) => Result<Workspace>,
   ) {
     if (editing === null) return;
-    const value = (event.currentTarget as HTMLInputElement).value;
-    if (apply((w) => change(w, value)).ok) editing = null;
+    const input = event.currentTarget as HTMLInputElement;
+    // A failed rename keeps the field focused, so Enter fixes and Escape cancels (#598).
+    if (apply((w) => change(w, input.value)).ok) editing = null;
+    else queueMicrotask(() => input.isConnected && input.focus());
   }
   async function openMerge(id: string) {
     mergeFrom = id;
@@ -263,6 +266,7 @@
       class="secondary"
       onclick={(e) => {
         levelsButton = e.currentTarget;
+        error = '';
         levelsDialog?.showModal();
       }}>{$t('line.skills.levels.edit')}</button
     >

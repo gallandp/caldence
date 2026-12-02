@@ -24,6 +24,9 @@
     const fits = below + panel.offsetHeight < window.innerHeight - 8;
     panel.style.top = `${fits ? below : Math.max(8, r.top - panel.offsetHeight - 4)}px`;
     panel.querySelector('button')?.focus();
+    // A fixed menu would drift from its button on scroll: close it instead.
+    const close = () => panel?.hidePopover();
+    window.addEventListener('scroll', close, { capture: true, once: true });
   }
   function onKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
