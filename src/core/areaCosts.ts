@@ -1,9 +1,8 @@
-import { areaSubtree, teamsBelow } from './productLevels';
+import { areaSubtree, teamAreas, teamsBelow } from './productLevels';
 import { unitCostSummary, meetingCost, type UnfilledRole } from './cost';
 import { capacity, occurrencesPerWeek } from './load';
 import {
   areaAsTeam,
-  areaOf,
   attendees,
   unfilled,
   type Area,
@@ -117,7 +116,7 @@ export function unitRow(
 }
 
 /**
- * What the meetings of a team's area cost for the team's people, on top of the team's own
+ * What the meetings of a team's area (and the areas above it, #583) cost for the team's people, on top of the team's own
  * meetings (#336). A person in several teams of the area has their part split over those teams
  * by their weekly hours in each, as the people table lists them (evenly without any hours).
  * People only in the area and roles nobody holds belong to no team: they stay in the area row.
@@ -129,20 +128,29 @@ export function areaShare(
   teamId: string,
   rate: number | undefined,
 ): AreaShare | undefined {
-  const area = areaOf(ws, teamId);
-  if (!area || !rate) return undefined;
-  const teams = ws.teams.filter((t) => area.teamIds.includes(t.id));
-  const weight = (personId: string): number => {
-    const mine = teams.filter((t) => t.members.some((m) => m.personId === personId));
-    if (!mine.some((t) => t.id === teamId)) return 0;
-    const hours = mine.map((t) => capacity(ws, personId, t.id));
-    const all = sum(hours);
-    return all > 0 ? hours[mine.findIndex((t) => t.id === teamId)]! / all : 1 / mine.length;
-  };
-  const heads = (p: Participant, e: CalEvent) =>
-    unfilled(ws, area.id, p) ? 0 : sum(attendees(ws, area.id, p, e).map(weight));
-  const s = unitCostSummary(ws, index, areaAsTeam(area), rate, heads);
-  return { perWeek: s.perWeek, horizon: s.horizon };
+  // The team's area and every area above it (#583): each area's meetings are split over the
+  // teams below that area, so every area counts once.
+  const chain = teamAreas(ws, teamId);
+  if (chain.length === 0 || !rate) return undefined;
+  let perWeek = 0;
+  let horizon = 0;
+  for (const area of chain) {
+    const below = new Set(teamsBelow(ws, area));
+    const teams = ws.teams.filter((t) => below.has(t.id));
+    const weight = (personId: string): number => {
+      const mine = teams.filter((t) => t.members.some((m) => m.personId === personId));
+      if (!mine.some((t) => t.id === teamId)) return 0;
+      const hours = mine.map((t) => capacity(ws, personId, t.id));
+      const all = sum(hours);
+      return all > 0 ? hours[mine.findIndex((t) => t.id === teamId)]! / all : 1 / mine.length;
+    };
+    const heads = (p: Participant, e: CalEvent) =>
+      unfilled(ws, area.id, p) ? 0 : sum(attendees(ws, area.id, p, e).map(weight));
+    const s = unitCostSummary(ws, index, areaAsTeam(area), rate, heads);
+    perWeek += s.perWeek;
+    horizon += s.horizon;
+  }
+  return { perWeek, horizon };
 }
 
 export function areaCosts(

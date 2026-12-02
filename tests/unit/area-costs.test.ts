@@ -406,3 +406,48 @@ describe('unfilled roles (#264)', () => {
     ]);
   });
 });
+
+describe('areaShare over nested areas (#583)', () => {
+  it("adds the share of the areas above the team's area, each area counted once", () => {
+    const w = ws();
+    const area = w.areas[0]!;
+    w.roles.push({ id: 'role-arch', name: 'Architect', colour: '#555555' });
+    const gamma = w.teams.find((t) => t.id === 'team-gamma')!;
+    gamma.members.push({ personId: 'person-ola', roleId: 'role-arch' });
+    gamma.memberHours['person-ola'] = 40;
+    w.settings.productLevels = [{ id: 'pf', name: 'Portfolio' }, { id: 'area' }, { id: 'team' }];
+    area.level = 'area';
+    area.parentId = 'pf-north';
+    const sync = {
+      ...structuredClone(area.events[0]!),
+      id: 'ev-pf-sync',
+      rule: { type: 'weekly' as const, weekday: 3 as const },
+      duration: 60,
+      participants: [{ roleId: 'role-arch', share: 1, fromTeams: true }],
+    };
+    const before = areaShare(w, noIndex(), 'team-gamma', 100)!;
+    w.areas.push({
+      id: 'pf-north',
+      name: 'North',
+      level: 'pf',
+      teamIds: [],
+      members: [],
+      memberHours: {},
+      cycles: [],
+      events: [sync],
+    });
+    const after = areaShare(w, noIndex(), 'team-gamma', 100)!;
+    // Ola, only in Gamma, carries the whole weekly hour of the portfolio meeting.
+    expect(after.perWeek - before.perWeek).toBeCloseTo(100);
+    // The delta team does not carry Ola's portfolio hour.
+    const delta = areaShare(w, noIndex(), 'team-delta', 100)!;
+    expect(delta.perWeek).toBeCloseTo(
+      areaShare(
+        { ...w, areas: [area].map((a) => ({ ...a, parentId: undefined })) },
+        noIndex(),
+        'team-delta',
+        100,
+      )!.perWeek,
+    );
+  });
+});
