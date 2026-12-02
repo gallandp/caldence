@@ -169,10 +169,25 @@ export function areaCosts(
   const areaRow = unitRow(ws, index, areaUnit, 0, rate, areaInvited);
   areaRow.share = 0;
   areaRow.noHours = false;
+  // The areas below it (#541): their own meetings and people count in the total.
+  const nested = areaSubtree(ws, area).slice(1);
+  const nestedRows = nested.map((a) => {
+    const unit = areaAsTeam(a);
+    const own = invitedTo(ws, unit);
+    own.forEach((p) => invited.add(p));
+    const row = unitRow(ws, index, unit, 0, rate, own);
+    row.share = 0;
+    row.noHours = false;
+    return row;
+  });
   const everyone = [
-    ...new Set([...areaPeople, ...teams.flatMap((t) => t.members.map((m) => m.personId))]),
+    ...new Set([
+      ...areaPeople,
+      ...nested.flatMap((a) => a.members.map((m) => m.personId)),
+      ...teams.flatMap((t) => t.members.map((m) => m.personId)),
+    ]),
   ];
-  const all = [...teamRows, areaRow];
+  const all = [...teamRows, areaRow, ...nestedRows];
   const hours = sum(all.map((r) => r.hours));
   const cap = sum(everyone.map((p) => capacity(ws, p, area.id))) + unfilledCapacity(ws, invited);
   const total: UnitRow = {

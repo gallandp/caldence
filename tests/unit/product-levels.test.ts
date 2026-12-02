@@ -11,6 +11,7 @@ import {
 import { addArea, removeArea } from '../../src/core/edit';
 import { setAreaParent, setProductLevels } from '../../src/core/productEdit';
 import { areaPath, teamAreas, teamsBelow } from '../../src/core/productLevels';
+import { capacity } from '../../src/core/load';
 import { scopeUnits } from '../../src/core/views';
 import { validate } from '../../src/core/validate';
 
@@ -75,7 +76,7 @@ describe('nested areas (#541)', () => {
 
   it('"from every team" at an upper level reaches every team below it', () => {
     const ws = nested();
-    const p = { roleId: 'r1', fromTeams: true } as const;
+    const p = { roleId: 'r1', fromTeams: true, share: 1 } as const;
     expect(holders(ws, 'pf', p)).toContain('p1');
   });
 
@@ -135,5 +136,16 @@ describe('nested areas (#541)', () => {
     expect(r.ok).toBe(true);
     const out = removeArea(ws, 'pf');
     expect(out.areas.map((a) => [a.id, a.parentId])).toEqual([['tr', undefined]]);
+  });
+
+  it('an upper area counts the area hours of the areas below it, never the other way', () => {
+    const ws = nested();
+    ws.areas[1]!.memberHours = { p1: 4 };
+    ws.areas[1]!.members = [{ personId: 'p1', roleId: 'r1' }];
+    const inTrain = capacity(ws, 'p1', 'tr');
+    expect(capacity(ws, 'p1', 'pf')).toBe(inTrain);
+    ws.areas[0]!.memberHours = { p1: 2 };
+    expect(capacity(ws, 'p1', 'pf')).toBe(inTrain + 2);
+    expect(capacity(ws, 'p1', 'tr')).toBe(inTrain);
   });
 });
