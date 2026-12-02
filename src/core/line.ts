@@ -24,7 +24,8 @@ export function weeklyLimit(ws: Workspace, personId: string): number {
   return contractFte(ws, personId) * ws.settings.hoursPerWeek;
 }
 
-const hoursInTeam = (ws: Workspace, team: Team, personId: string): number =>
+/** The person's weekly hours in a team; without an entry the full weekly hours. */
+export const hoursInTeam = (ws: Workspace, team: Team, personId: string): number =>
   Object.hasOwn(team.memberHours, personId)
     ? team.memberHours[personId]!
     : ws.settings.hoursPerWeek;

@@ -2013,5 +2013,19 @@
   "xlsx.col.committedFte": "Committed (FTE)",
   "xlsx.col.from": "From",
   "xlsx.col.to": "To",
-  "demand.period.ended": "{period} · ended"
+  "demand.period.ended": "{period} · ended",
+  "line.timeline.title": "Timeline",
+  "line.timeline.hint": "Each person's assignment periods. The band below shows free gaps and overbooking; details on hover or in the list.",
+  "line.timeline.zoom": "Range",
+  "line.timeline.quarter": "Quarter",
+  "line.timeline.year": "Planning horizon",
+  "line.timeline.today": "Today",
+  "line.timeline.overKey": "overbooked",
+  "line.timeline.bar": "{team} · {fte}",
+  "line.timeline.free": "{period}: {fte} FTE free",
+  "line.timeline.over": "{period}: overbooked by {fte} FTE",
+  "line.timeline.person": "Person {n}",
+  "line.timeline.list": "Show as list",
+  "line.timeline.empty": "Nobody belongs here yet.",
+  "assign.period": "Period of the assignment (empty: as the demand)"
 }
