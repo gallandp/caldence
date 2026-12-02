@@ -51,6 +51,22 @@
       (a) => !own.has(a.id) && productLevelIndex(settings, areaLevel(settings, a)) < at,
     );
   });
+  /** The levels the area can take: above every area inside it (#541). */
+  const levelChoices = $derived.by(() => {
+    const list = areaLevels(settings);
+    if (!area) return list;
+    const below = areaSubtree($workspace, area).slice(1);
+    const top = Math.min(
+      Infinity,
+      ...below.map((a) => productLevelIndex(settings, areaLevel(settings, a))),
+    );
+    return list.filter((l) => productLevelIndex(settings, l.id) < top);
+  });
+  function onLevel() {
+    general = '';
+    // A parent that is no longer on a higher level is dropped, so the select shows what is saved.
+    if (!parents.some((a) => a.id === parentId)) parentId = '';
+  }
   const levelWord = (id: string) => productLevelWord($levelStore, settings, id);
   /** The other area a team is in now, if any. */
   const otherArea = (teamId: string) =>
@@ -175,8 +191,8 @@
       <div class="place">
         <div class="field">
           <label for="{uid}-level">{$t('area.dialog.level')}</label>
-          <select id="{uid}-level" bind:value={level} onchange={() => (general = '')}>
-            {#each areaLevels(settings) as l (l.id)}
+          <select id="{uid}-level" bind:value={level} onchange={onLevel}>
+            {#each levelChoices as l (l.id)}
               <option value={l.id}>{levelWord(l.id)}</option>
             {/each}
           </select>

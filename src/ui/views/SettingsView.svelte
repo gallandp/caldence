@@ -425,13 +425,11 @@
     next.splice(i + by, 0, l!);
     const id = l!.id;
     if (setProducts(next))
-      tick().then(() =>
-        document
-          .querySelector<HTMLButtonElement>(
-            `[data-pmove="${id}:${by < 0 ? 'up' : 'down'}"]:not(:disabled)`,
-          )
-          ?.focus(),
-      );
+      tick().then(() => {
+        const at = (dir: string) =>
+          document.querySelector<HTMLButtonElement>(`[data-pmove="${id}:${dir}"]:not(:disabled)`);
+        (at(by < 0 ? 'up' : 'down') ?? at(by < 0 ? 'down' : 'up'))?.focus();
+      });
   }
   function removeProduct(i: number) {
     const next = productCopy();
@@ -440,7 +438,7 @@
   }
   function addProduct() {
     const next = productCopy();
-    const name = $t('settings.lineLevels.new', { n: next.length });
+    const name = $t('settings.lineLevels.new', { n: 1 });
     // New levels go on top: a portfolio or train above today's areas.
     next.unshift({ id: newProductLevelId($workspace), name });
     if (setProducts(next))
@@ -775,13 +773,19 @@
         <ol class="levels">
           {#each productList as level, i (level.id)}
             {@const used = productUse[level.id] ?? 0}
-            {@const team = level.id === 'team'}
+            {@const team = level.id === 'team' || level.id === 'area'}
             <li>
               <span class="step" aria-hidden="true">{i + 1}</span>
               <div class="level-main">
                 {#if team}
                   <span class="fixed">{productWord(level.id)}</span>
-                  <span class="use">{$t('settings.productLevels.team')}</span>
+                  <span class="use"
+                    >{$t(
+                      level.id === 'team'
+                        ? 'settings.productLevels.team'
+                        : 'settings.productLevels.builtIn',
+                    )}</span
+                  >
                 {:else}
                   <label class="sr-only" for="set-product-{level.id}"
                     >{$t('settings.productLevels.name', { n: i + 1 })}</label
@@ -808,7 +812,7 @@
                   </span>
                 {/if}
               </div>
-              {#if !team}
+              {#if level.id !== 'team'}
                 <div class="level-actions">
                   <button
                     type="button"
