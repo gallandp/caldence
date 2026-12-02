@@ -60,6 +60,7 @@
     'team',
     'people',
     'staffing',
+    'skills',
     'matrix',
     'templates',
     'settings',
@@ -97,6 +98,7 @@
     'team',
     'people',
     'staffing',
+    'skills',
     'load',
     'matrix',
     'settings',
@@ -305,6 +307,7 @@
     'team',
     'people',
     'staffing',
+    'skills',
     'matrix',
   ];
   const activeTeam = $derived($workspace.teams.find((x) => x.id === $activeTeamId));
@@ -1031,7 +1034,7 @@
                     inLine ? select('staffing', true) : openUnit(LINE_ROOT, 'staffing')}
                 />
               {/if}
-            {:else if (id === 'team' || id === 'people' || id === 'staffing') && activeLine}
+            {:else if (id === 'team' || id === 'people' || id === 'staffing' || id === 'skills') && activeLine}
               {#if active === id}
                 {#key activeLine.id}
                   <LineView

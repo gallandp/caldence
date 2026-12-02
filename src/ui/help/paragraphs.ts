@@ -17,6 +17,7 @@ export const PARAGRAPHS: Record<string, Record<string, Label>> = {
     overview: 'view.lineOverview',
     staff: 'view.people',
     staffing: 'view.staffing',
+    skills: 'view.skills',
     load: 'view.load',
   },
   'help.worlds.matrix': { matrix: 'view.matrix' },

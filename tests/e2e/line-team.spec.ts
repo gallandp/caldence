@@ -344,10 +344,10 @@ test('line units and skills are managed in place', async ({ page }) => {
   await add.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(view.locator('tbody tr')).toContainText(['Tilda']);
 
-  // Skills: add one and see who uses it before deleting.
-  await view.getByRole('button', { name: 'Manage skills' }).click();
-  const skills = page.getByRole('dialog', { name: 'Manage skills' });
-  await skills.getByLabel('New skill', { exact: true }).fill('Orvalis Markt');
+  // Skills: add one and see who uses it before deleting (Skills page, #592).
+  await showView(page, 'Skills');
+  const skills = panel(page, 'Skills');
+  await skills.getByLabel('New skill in Orvalis').fill('Orvalis Markt');
   await skills.getByRole('button', { name: 'Add skill' }).click();
   await expect(skills.getByLabel('Name of Orvalis Markt')).toBeVisible();
   await skills.getByRole('button', { name: 'Delete Orvalis Lager' }).click();
@@ -355,7 +355,6 @@ test('line units and skills are managed in place', async ({ page }) => {
   await expect(confirm).toContainText('2 people');
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(skills.getByLabel('Name of Orvalis Lager')).toHaveCount(0);
-  await skills.getByRole('button', { name: 'Done' }).click();
 });
 
 test('a skill family is deleted after a warning and comes back with Ctrl+Z (#389)', async ({
@@ -363,10 +362,8 @@ test('a skill family is deleted after a warning and comes back with Ctrl+Z (#389
 }) => {
   await openWorkspaceFile(page, lineWorkspace(), 'line.caldence.json');
   await pickLine(page, 'Orvalis Ware');
-  await showView(page, 'Staff');
-  const view = panel(page, 'Staff');
-  await view.getByRole('button', { name: 'Manage skills' }).click();
-  const skills = page.getByRole('dialog', { name: 'Manage skills' });
+  await showView(page, 'Skills');
+  const skills = panel(page, 'Skills');
   await skills.getByRole('button', { name: 'Delete skill family Orvalis' }).click();
 
   // The warning names the skills, the people holding them and the line unit naming the family.
@@ -375,14 +372,14 @@ test('a skill family is deleted after a warning and comes back with Ctrl+Z (#389
   await confirm.getByRole('button', { name: 'Delete family' }).click();
   await expect(confirm).toBeHidden();
   await expect(skills).toContainText('No skill family yet');
-  await expect(skills.getByLabel('New skill family')).toBeFocused();
-  await skills.getByRole('button', { name: 'Done' }).click();
+  await showView(page, 'Staff');
+  const view = panel(page, 'Staff');
   await expect(view.locator('tbody')).not.toContainText('Orvalis Lager');
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(view.locator('tbody')).toContainText('Orvalis Lager');
-  await view.getByRole('button', { name: 'Manage skills' }).click();
-  await expect(skills.getByLabel('Name of the skill family')).toHaveValue('Orvalis');
+  await showView(page, 'Skills');
+  await expect(skills.getByLabel('Name of the skill family Orvalis')).toHaveValue('Orvalis');
 });
 
 test('presenting hides the staff pages and line staff names', async ({ page }) => {

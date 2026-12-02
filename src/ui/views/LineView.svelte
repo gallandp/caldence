@@ -18,6 +18,7 @@
   import LineUnitDialog from '../LineUnitDialog.svelte';
   import LineStaff from '../components/LineStaff.svelte';
   import LineTree from '../components/LineTree.svelte';
+  import SkillsCatalog from '../components/SkillsCatalog.svelte';
   import StaffingBoard from '../components/StaffingBoard.svelte';
   import LineProducts from '../components/LineProducts.svelte';
   import LineTimeline from '../components/LineTimeline.svelte';
@@ -39,7 +40,7 @@
   }: {
     unit: LineUnit;
     /** The line world's pages (#394): the unit's overview, its staff, its staffing. */
-    page?: 'overview' | 'people' | 'staffing';
+    page?: 'overview' | 'people' | 'staffing' | 'skills';
     onOpen: (selection: string) => void;
     /** Opens the help on privacy from the staff import (#330). */
     onOpenPrivacy?: () => void;
@@ -157,6 +158,10 @@
   {:else if page === 'staffing' && showStaff}
     <section aria-label={$t('view.staffing')}>
       {#key unit.id}<StaffingBoard {unit} />{/key}
+    </section>
+  {:else if page === 'skills' && showStaff}
+    <section aria-label={$t('view.skills')}>
+      <SkillsCatalog prefer={unit.skillFamilyId} />
     </section>
   {/if}
 </div>
