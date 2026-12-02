@@ -1,7 +1,9 @@
+import { openOver } from './demand';
 import { areaLevel, teamAreas, teamsBelow } from './productLevels';
 import { freeFte } from './line';
 import { lowestLineLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
+import { today } from './period';
 import {
   ORG_UNIT,
   lineRootName,
@@ -90,11 +92,10 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 function openDemand(ws: Workspace, team: Team): number | undefined {
   if (!team.demands?.length) return undefined;
   let open = 0;
+  const on = today();
   for (const d of team.demands) {
-    let committed = 0;
-    for (const a of ws.assignments ?? [])
-      if (a.teamId === team.id && a.demandId === d.id) committed += a.fte;
-    open += Math.max(0, d.fte - committed);
+    const who = (ws.assignments ?? []).filter((a) => a.teamId === team.id && a.demandId === d.id);
+    open += Math.max(0, openOver(d, who, on)?.open ?? 0);
   }
   return round2(open);
 }

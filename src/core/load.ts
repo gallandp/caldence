@@ -13,6 +13,7 @@ import {
   type Team,
   type Workspace,
 } from './model';
+import { dated, overlapsWeek, pick, type Period } from './period';
 import { effectiveDuration, occurrences } from './recurrence';
 import { record } from './record';
 import type { HolidayIndex } from './regions';
@@ -128,8 +129,17 @@ function loadPerWeekNow(ws: Workspace, index: HolidayIndex): WeekLoad[] {
     if (!weekAt.has(date)) weekAt.set(date, weeks[diffDays(mondayOf(date), first) / 7]);
     return weekAt.get(date);
   };
+  // A dated assignment (#563): the person counts in the team only in the weeks of its period.
+  const periods = new Map<string, Map<string, Period>>();
+  for (const a of ws.assignments ?? []) {
+    if (!dated(a)) continue;
+    let own = periods.get(a.teamId);
+    if (!own) periods.set(a.teamId, (own = new Map()));
+    own.set(a.personId, pick(a));
+  }
   // Teams and areas alike: an area's meetings count for the area, never for one of its teams.
   for (const team of units(ws)) {
+    const away = periods.get(team.id);
     const events = new Map(team.events.map((e) => [e.id, e]));
     // Who attends is the same for every occurrence: resolve it once per meeting (#315 budget).
     const who = new Map(
@@ -160,6 +170,8 @@ function loadPerWeekNow(ws: Workspace, index: HolidayIndex): WeekLoad[] {
           const key = participantKey(p);
           roles[key] = (roles[key] ?? 0) + hours;
           for (const personId of people[i]!) {
+            const p = away?.get(personId);
+            if (p && !overlapsWeek(p, week.monday)) continue;
             week.byPerson[personId] = (week.byPerson[personId] ?? 0) + hours;
             const inUnit = (week.byTeamPerson[team.id] ??= record());
             inUnit[personId] = (inUnit[personId] ?? 0) + hours;

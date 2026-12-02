@@ -10,7 +10,8 @@
   } from '../../core/demand';
   import { removeDemand } from '../../core/line';
   import type { Demand, Team } from '../../core/model';
-  import { formatNumber, formatPercent, locale, translate as t } from '../../i18n';
+  import { formatNumber, formatPercent, formatPeriod, locale, translate as t } from '../../i18n';
+  import { ended } from '../../core/period';
   import { tick, untrack } from 'svelte';
   import { Problems } from '../state/problems.svelte';
   import { workspace } from '../state/workspace';
@@ -64,6 +65,15 @@
   /** A new demand starts at 1 FTE, a real value (a placeholder "1" read as one but left the field empty). */
   let addFte = $state<number | null>(1);
   let addRole = $state('');
+  /** The optional period (#563); '' is an open end. */
+  let addFrom = $state('');
+  let addTo = $state('');
+  /** The period as a patch: a missing end is undefined. */
+  const periodOf = (from: string, to: string) => ({
+    from: from === '' ? undefined : from,
+    to: to === '' ? undefined : to,
+  });
+  const badOrder = (from: string, to: string) => from !== '' && to !== '' && to < from;
   // A skill removed meanwhile (undo, another view) falls back to the first one.
   const skillChoice = $derived(
     addSkill !== null && (addSkill === '' || ws.skills?.some((s) => s.id === addSkill))
@@ -79,23 +89,41 @@
     event.preventDefault();
     if (roleChoice === '') return fail('add', 'error.required', $t('demand.role'));
     if (!validFte(addFte)) return fail('add', 'error.number.invalid', $t('demand.fte'));
+    if (badOrder(addFrom, addTo)) return fail('add', 'error.period.order', $t('demand.to'));
     const data: Omit<Demand, 'id'> = { fte: addFte, roleId: roleChoice };
+    if (addFrom !== '') data.from = addFrom;
+    if (addTo !== '') data.to = addTo;
     if (!roleOnly) data.skillId = skillChoice;
     const done = commit('add', $t('demand.fte'), (w) => {
       const r = addDemand(w, team.id, data);
       return r.ok ? { ok: true, value: r.value[0] } : r;
     });
-    if (done) addFte = 1;
+    if (done) {
+      addFte = 1;
+      addFrom = addTo = '';
+    }
   }
 
   // ---------- editing a row ----------
 
-  let editing = $state<{ id: string; skillId: string; fte: number | null; roleId: string } | null>(
-    null,
-  );
+  let editing = $state<{
+    id: string;
+    skillId: string;
+    fte: number | null;
+    roleId: string;
+    from: string;
+    to: string;
+  } | null>(null);
   function edit(d: Demand) {
     clear('edit');
-    editing = { id: d.id, skillId: d.skillId ?? '', fte: d.fte, roleId: d.roleId };
+    editing = {
+      id: d.id,
+      skillId: d.skillId ?? '',
+      fte: d.fte,
+      roleId: d.roleId,
+      from: d.from ?? '',
+      to: d.to ?? '',
+    };
     void focusSoon(`#${CSS.escape(uid)}-e-skill`);
   }
   function save(event: Event) {
@@ -104,11 +132,13 @@
     if (!e) return;
     const n = e.fte;
     if (!validFte(n)) return fail('edit', 'error.number.invalid', $t('demand.fte'));
+    if (badOrder(e.from, e.to)) return fail('edit', 'error.period.order', $t('demand.to'));
     const done = commit('edit', $t('demand.role'), (w) =>
       updateDemand(w, team.id, e.id, {
         fte: n,
         roleId: e.roleId,
         skillId: e.skillId === '' ? undefined : e.skillId,
+        ...periodOf(e.from, e.to),
       }),
     );
     if (done) stopEditing();
@@ -146,6 +176,7 @@
       addSkill = null;
       addRole = '';
       addFte = 1;
+      addFrom = addTo = '';
     });
   });
 
@@ -200,6 +231,27 @@
   <option value="" selected={selected === ''}>{$t('demand.skill.none')}</option>
 {/snippet}
 
+{#snippet periodFields(
+  id: string,
+  from: string,
+  to: string,
+  set: (from: string, to: string) => void,
+)}
+  <div class="field date-field">
+    <label for="{id}-from">{$t('demand.from')}</label>
+    <input
+      id="{id}-from"
+      type="date"
+      value={from}
+      oninput={(e) => set(e.currentTarget.value, to)}
+    />
+  </div>
+  <div class="field date-field">
+    <label for="{id}-to">{$t('demand.to')}</label>
+    <input id="{id}-to" type="date" value={to} oninput={(e) => set(from, e.currentTarget.value)} />
+  </div>
+{/snippet}
+
 {#snippet roleOptions(selected: string)}
   {#each ws.roles as r (r.id)}
     <option value={r.id} selected={r.id === selected}>{r.name}</option>
@@ -229,7 +281,7 @@
         {#each rows as row (row.demand.id)}
           {@const d = row.demand}
           {@const name = label(d)}
-          <li data-demand={d.id}>
+          <li data-demand={d.id} class:ended={ended(d)} data-ended={ended(d) || undefined}>
             {#if editing?.id === d.id}
               <form class="row edit" onsubmit={save} data-no-present>
                 <div class="field grow">
@@ -266,6 +318,10 @@
                     {@render roleOptions(editing.roleId)}
                   </select>
                 </div>
+                {@render periodFields(`${uid}-e`, editing.from, editing.to, (from, to) => {
+                  editing!.from = from;
+                  editing!.to = to;
+                })}
                 <div class="actions">
                   <button type="button" onclick={stopEditing}>{$t('dialog.cancel')}</button>
                   <button type="submit" class="primary">{$t('demand.save')}</button>
@@ -279,6 +335,13 @@
                 {:else}
                   <span class="skill role-only">{name}</span>
                   <small>{$t('demand.roleOnly')}</small>
+                {/if}
+                {#if d.from !== undefined || d.to !== undefined}
+                  <small data-demand-period
+                    >{ended(d)
+                      ? $t('demand.period.ended', { period: formatPeriod($locale, d) })
+                      : formatPeriod($locale, d)}</small
+                  >
                 {/if}
                 {#if d.skillId}
                   <small data-demand-role>{$t('demand.asRole', { role: roleName(d.roleId) })}</small
@@ -405,6 +468,11 @@
             }}
           />
         </div>
+        {@render periodFields(uid, addFrom, addTo, (from, to) => {
+          addFrom = from;
+          addTo = to;
+          clear('add');
+        })}
         <button type="submit" class="primary add" data-demand-add>{$t('demand.add')}</button>
       </form>
       <FieldError {problems} id="add" />
@@ -584,6 +652,12 @@
     align-items: flex-start;
     gap: 0.15rem;
     min-width: 0;
+  }
+  li.ended .num {
+    color: var(--text-muted);
+  }
+  .date-field {
+    width: 10rem;
   }
   .what small {
     color: var(--text-muted);

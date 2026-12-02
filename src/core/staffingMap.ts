@@ -1,4 +1,6 @@
+import { addDays, diffDays, mondayOf, type ISODate } from './date';
 import { demandRows } from './demand';
+import { dated, overlapsWeek, type Period } from './period';
 import { commitmentImpact, overallLoad } from './impact';
 import type { WeekLoad } from './load';
 import type { Area, Team, Workspace } from './model';
@@ -70,7 +72,25 @@ export interface StaffingMap {
 export const hasDemands = (ws: Workspace, teams: Team[] = ws.teams): boolean =>
   teams.some((t) => (t.demands?.length ?? 0) > 0);
 
+/** The Mondays of the planning horizon. */
+function horizonWeeks(ws: Workspace): ISODate[] {
+  const first = mondayOf(ws.settings.horizon.from);
+  const n = Math.max(0, diffDays(mondayOf(ws.settings.horizon.to), first) / 7 + 1);
+  return Array.from({ length: n }, (_, i) => addDays(first, i * 7));
+}
+
+/** The share of the horizon's weeks a period touches (#563): 1 without dates. */
+const shareOf = (weeks: ISODate[], p: Period): number =>
+  !dated(p) || weeks.length === 0
+    ? 1
+    : weeks.filter((m) => overlapsWeek(p, m)).length / weeks.length;
+
+/**
+ * A product's figures for a typical week of the planning horizon. A dated demand or assignment
+ * (#563) counts only in the weeks of its period, averaged over the horizon.
+ */
 export function productStaffing(ws: Workspace, team: Team): ProductStaffing {
+  let weeks: ISODate[] | undefined;
   let demand = 0;
   let committed = 0;
   let under = 0;
@@ -78,18 +98,34 @@ export function productStaffing(ws: Workspace, team: Team): ProductStaffing {
   let meetingHours = 0;
   const people: string[] = [];
   for (const row of demandRows(ws, team)) {
-    demand += row.demand.fte;
-    committed += Math.min(row.committed, row.demand.fte);
+    const d = row.demand;
     // An over-committed demand counts its people's hours only up to what it asks for, so the
     // time after and in meetings adds up to the committed FTE.
-    const scale = row.committed > row.demand.fte ? row.demand.fte / row.committed : 1;
+    const scale = row.committed > d.fte ? d.fte / row.committed : 1;
+    const shares = new Map<string, number>();
+    if (!dated(d) && !row.who.some(dated)) {
+      demand += d.fte;
+      committed += Math.min(row.committed, d.fte);
+    } else {
+      weeks ??= horizonWeeks(ws);
+      demand += d.fte * shareOf(weeks, d);
+      if (weeks.length > 0)
+        committed +=
+          weeks.reduce((s, m) => {
+            if (!overlapsWeek(d, m)) return s;
+            const c = row.who.reduce((x, w) => x + (overlapsWeek(w, m) ? w.fte : 0), 0);
+            return s + Math.min(c, d.fte);
+          }, 0) / weeks.length;
+      for (const w of row.who) shares.set(w.personId, shareOf(weeks, w));
+    }
     for (const { personId } of row.who) {
-      const impact = commitmentImpact(ws, team.id, personId, row.demand.roleId);
+      const share = shares.get(personId) ?? 1;
+      const impact = commitmentImpact(ws, team.id, personId, d.roleId);
       if (!impact) continue;
       people.push(personId);
       if (impact.state !== 'enough') under++;
-      hours += impact.hours * scale;
-      meetingHours += Math.min(impact.meetingHours, impact.hours) * scale;
+      hours += impact.hours * scale * share;
+      meetingHours += Math.min(impact.meetingHours, impact.hours) * scale * share;
     }
   }
   demand = round2(demand);

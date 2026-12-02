@@ -224,12 +224,16 @@ export interface Demand {
   skillId?: string;
   fte: number;
   roleId: string;
+  /** Optional period (#563); a missing end is open. */
+  from?: ISODate;
+  to?: ISODate;
 }
 
 /**
  * A person staffed on a team's demand (#315). Mirrored into the team's `members` (person + the
  * demand's role) and `memberHours` (fte × hoursPerWeek), so every existing view keeps working.
- * At most one per person and team. No dates: a what-if is a copy of the file.
+ * At most one per person and team. An optional period (#563, by default the demand's, always
+ * within it): outside it the person counts in no meeting load and no free FTE of the team.
  */
 export interface Assignment {
   id: string;
@@ -237,6 +241,8 @@ export interface Assignment {
   teamId: string;
   demandId: string;
   fte: number;
+  from?: ISODate;
+  to?: ISODate;
   // An overridden context-switch hint lives on the membership (`team.contextOverrides`, #321).
 }
 
