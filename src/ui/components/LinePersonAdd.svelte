@@ -3,13 +3,14 @@
   import { addItem } from '../../core/edit';
   import { LIMITS } from '../../core/limits';
   import { updateLinePerson } from '../../core/lineEdit';
-  import type { LineUnit, Workspace } from '../../core/model';
-  import { translate as t } from '../../i18n';
+  import { lineRootName, ORG_UNIT, type LineUnit, type Workspace } from '../../core/model';
+  import { nameKey } from '../../core/staffImport';
+  import { levels, translate as t } from '../../i18n';
   import { workspace } from '../state/workspace';
 
   /**
    * Adds a person to a line unit (#316): someone of the file who is in no line unit yet, or a new
-   * name. Their contract share is set here; skills follow in the person's row.
+   * name. A new name the file already has is that person (#561), never a duplicate. Their contract share is set here; skills follow in the person's row.
    */
   let { unit, returnFocus }: { unit: LineUnit; returnFocus?: () => void } = $props();
   const uid = $props.id();
@@ -20,6 +21,7 @@
   let name = $state('');
   let contract = $state<string | number>('1');
   let error = $state('');
+  let errorArgs = $state<Record<string, string>>({});
 
   const free = $derived(
     $workspace.people
@@ -32,6 +34,7 @@
     name = '';
     contract = '1';
     error = '';
+    errorArgs = {};
     await tick();
     dialog?.showModal();
   }
@@ -47,9 +50,27 @@
       error = 'team.error.empty';
       return;
     }
+    // One person pool (#561): a name the file already has means that person, not a second one.
+    let target = personId;
+    if (target === NEW) {
+      const key = nameKey(name);
+      const units = new Set([ORG_UNIT, ...($workspace.lineUnits ?? []).map((u) => u.id)]);
+      const same = $workspace.people.filter((p) => nameKey(p.name) === key);
+      const unplaced = same.find((p) => p.lineUnitId === undefined || !units.has(p.lineUnitId));
+      const placed = same[0];
+      if (unplaced) target = unplaced.id;
+      else if (placed) {
+        const unitName =
+          placed.lineUnitId === ORG_UNIT
+            ? lineRootName($workspace, $levels.org)
+            : ($workspace.lineUnits?.find((u) => u.id === placed.lineUnitId)?.name ?? '');
+        errorArgs = { name: placed.name, unit: unitName };
+        error = 'line.person.add.taken';
+        return;
+      }
+    }
     const fields = { lineUnitId: unit.id, contractFte: fte === 1 ? null : fte };
     const result = workspace.apply((ws) => {
-      let target = personId;
       let next: Workspace = ws;
       if (target === NEW) [next, target] = addItem(ws, 'people', { name: name.trim() });
       return updateLinePerson(next, target, fields);
@@ -101,7 +122,7 @@
       />
     </div>
     {#if error}
-      <p class="field-error" role="alert">{$t(error, { max: LIMITS.people })}</p>
+      <p class="field-error" role="alert">{$t(error, { max: LIMITS.people, ...errorArgs })}</p>
     {/if}
     <div class="actions">
       <button type="submit" class="primary">{$t('line.person.addConfirm')}</button>

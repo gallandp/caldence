@@ -99,3 +99,15 @@ describe('people directly at the line root', () => {
     expect(hasLine(removeLineUnit(ws1, unitId))).toBe(false);
   });
 });
+
+describe('people in no line unit yet (#561)', () => {
+  it('lists them for the organisation without counting them as staff of a unit', async () => {
+    const { unassignedRows } = await import('../../src/core/lineStaff');
+    const [ws, id] = addItem(base(), 'people', { name: 'Mara Beispiel' });
+    expect(unassignedRows(ws, []).map((r) => r.person.id)).toContain(id);
+    expect(linePeople(ws, ORG_UNIT).has(id)).toBe(false);
+    const placed = updateLinePerson(ws, id, { lineUnitId: ORG_UNIT, contractFte: null });
+    if (!placed.ok) throw new Error('not placed');
+    expect(unassignedRows(placed.value, []).some((r) => r.person.id === id)).toBe(false);
+  });
+});

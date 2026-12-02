@@ -107,23 +107,38 @@ export function staffRows(
   over: Set<string> = overLimitPeople(weeks, ws),
 ): StaffRow[] {
   const ids = linePeople(ws, unitId);
+  return ws.people.filter((p) => ids.has(p.id)).map((p) => staffRow(ws, p, weeks, over));
+}
+
+/**
+ * People of the file in no line unit yet, e.g. added as a product's team member (#561). The
+ * organisation's staff page lists them so they are found and assigned, not created twice; they
+ * count as staff of no unit.
+ */
+export function unassignedRows(
+  ws: Workspace,
+  weeks: WeekLoad[],
+  over: Set<string> = overLimitPeople(weeks, ws),
+): StaffRow[] {
   return ws.people
-    .filter((p) => ids.has(p.id))
-    .map((person) => {
-      const hint = contextHint(ws, person.id);
-      return {
-        person,
-        contract: contractFte(ws, person.id),
-        commitments: commitments(ws, person.id, weeks),
-        meetings:
-          weeks.length > 0
-            ? weeks.reduce((sum, w) => sum + (w.byPerson[person.id] ?? 0), 0) / weeks.length
-            : 0,
-        free: freeFte(ws, person.id),
-        overLimit: over.has(person.id),
-        context: hint && !hint.overriddenIn ? hint : null,
-      };
-    });
+    .filter((p) => p.lineUnitId === undefined)
+    .map((p) => staffRow(ws, p, weeks, over));
+}
+
+function staffRow(ws: Workspace, person: Person, weeks: WeekLoad[], over: Set<string>): StaffRow {
+  const hint = contextHint(ws, person.id);
+  return {
+    person,
+    contract: contractFte(ws, person.id),
+    commitments: commitments(ws, person.id, weeks),
+    meetings:
+      weeks.length > 0
+        ? weeks.reduce((sum, w) => sum + (w.byPerson[person.id] ?? 0), 0) / weeks.length
+        : 0,
+    free: freeFte(ws, person.id),
+    overLimit: over.has(person.id),
+    context: hint && !hint.overriddenIn ? hint : null,
+  };
 }
 
 /** A person needs a look: overbooked, over the limit or switching between too many teams. */

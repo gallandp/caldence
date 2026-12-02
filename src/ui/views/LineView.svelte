@@ -7,6 +7,7 @@
     lineKind,
     overLimitPeople,
     staffRows,
+    unassignedRows,
     unitStats,
   } from '../../core/lineStaff';
   import { lowestLineLevel } from '../../core/lineLevels';
@@ -47,6 +48,13 @@
   const over = $derived(overLimitPeople(weeks, ws));
   const rows = $derived(staffRows(ws, unit.id, weeks, over));
   const stats = $derived(unitStats(rows));
+  // The organisation's staff also lists people in no line unit yet (#561), so they are assigned
+  // instead of created a second time. They stay out of the figures.
+  const staff = $derived(
+    unit.id === ORG_UNIT && page === 'people'
+      ? [...rows, ...unassignedRows(ws, weeks, over)]
+      : rows,
+  );
   // The organisation, the root of the line (#395), is a group of all top units.
   const group = $derived(unit.id === ORG_UNIT || isLineGroup(ws, unit.id));
   const family = $derived(ws.skillFamilies?.find((f) => f.id === unit.skillFamilyId));
@@ -144,7 +152,7 @@
     <LineProducts {unit} {onOpen} />
   {:else if page === 'people' && showStaff}
     <section aria-label={$t('view.people')}>
-      <LineStaff {rows} {unit} lineColumn={group} {onOpenPrivacy} />
+      <LineStaff rows={staff} {unit} lineColumn={group} {onOpenPrivacy} />
     </section>
   {:else if page === 'staffing' && showStaff}
     <section aria-label={$t('view.staffing')}>
