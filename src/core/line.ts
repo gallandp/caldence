@@ -112,6 +112,30 @@ export function setAssignmentPeriod(
 }
 
 /**
+ * Changes an assignment's FTE (#601): the person's hours in the team follow, as with `assign`.
+ * Refused below 0.1 FTE.
+ */
+export function setAssignmentFte(
+  ws: Workspace,
+  assignmentId: string,
+  fte: number,
+): Result<Workspace> {
+  const out = structuredClone(ws);
+  const i = out.assignments?.findIndex((x) => x.id === assignmentId) ?? -1;
+  const a = out.assignments?.[i];
+  const team = out.teams.find((t) => t.id === a?.teamId);
+  if (!a || !team) return fail(`assignments.${i}`, 'error.ref.unknown');
+  if (!Number.isFinite(fte) || fte < 0.1)
+    return fail(`assignments.${i}.fte`, 'error.number.invalid');
+  team.memberHours = Object.assign(record<number>(), team.memberHours, {
+    [a.personId]: round2(fte * out.settings.hoursPerWeek),
+  });
+  syncAssignments(out);
+  const v = validate(out);
+  return v.ok ? { ok: true, value: out } : v;
+}
+
+/**
  * Ends an assignment: the person leaves the demand's role in the team, and with their last role
  * there also their hours.
  */
