@@ -8,7 +8,7 @@
     skillChoices,
     updateDemand,
   } from '../../core/demand';
-  import { assignmentOf, removeDemand } from '../../core/line';
+  import { removeDemand } from '../../core/line';
   import type { Demand, Team } from '../../core/model';
   import { formatNumber, formatPercent, formatPeriod, locale, translate as t } from '../../i18n';
   import { ended } from '../../core/period';
@@ -420,7 +420,10 @@
                 {:else}
                   <ul class="people">
                     {#each row.who as w (w.personId)}
-                      {@const a = assignmentOf(ws, team.id, w.personId, d.roleId)}
+                      {@const a = ws.assignments?.find(
+                        (x) =>
+                          x.teamId === team.id && x.demandId === d.id && x.personId === w.personId,
+                      )}
                       <li data-who={w.personId}>
                         {$t('demand.person', { name: personName(w.personId), n: fte(w.fte) })}
                         <ImpactTag
