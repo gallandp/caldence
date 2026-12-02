@@ -323,6 +323,12 @@
    * The Team / area page is about the unit itself: its name is the headline, the level sits above
    * (#312). An unnamed organisation is its level word alone.
    */
+  /** The world tag repeats the level when one names the other ("Products" · "Product"): skip it then. */
+  const worldTagShown = $derived.by(() => {
+    const world = $t(inLine ? 'world.line' : 'world.product').toLowerCase();
+    const word = (level ?? '').toLowerCase();
+    return !(word && (world.startsWith(word) || word.startsWith(world)));
+  });
   const scope = (id: ViewId) =>
     id === 'team' || scopeName === '' ? level : `${scopeName} · ${level}`;
   /** Shown once in the calendar right after the wizard created the first team. */
@@ -938,7 +944,7 @@
           {/if}
           {#if scopeName !== undefined && SCOPED.includes(id) && !(id === 'team' && scopeName === '')}
             <p class="eyebrow" title={scope(id)}>
-              {#if withLine}
+              {#if withLine && worldTagShown}
                 <span class="world {inLine ? 'line' : 'product'}"
                   >{$t(inLine ? 'world.line' : 'world.product')}</span
                 >
@@ -1519,11 +1525,11 @@
     width: fit-content;
     max-width: 100%;
     min-height: var(--back-height);
-    /* The head gap above already separates it from the file bar; room below keeps it off the eyebrow. */
-    margin: 0 0 1rem;
+    /* Centred on the filter row beside it (that row is 2.625rem high, 1.25rem below the head gap). */
+    margin: calc(1.25rem + (2.625rem - var(--back-height)) / 2) 0 1rem;
     padding: 0 1rem;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow);
     color: var(--accent-text);
