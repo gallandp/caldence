@@ -627,6 +627,22 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
     c.str(o, 'name', p);
     optRef(o, 'parentId', p, units);
     optRef(o, 'managerPersonId', p, ids.people);
+    if (o.leaders !== undefined) {
+      const seen = new Set<unknown>();
+      c.each(
+        o.leaders,
+        `${p}.leaders`,
+        (l, lp) => {
+          // Unknown people are left out when read (`unitLeaders` callers look names up), so a
+          // build before #579 that removes a person does not make the file unreadable.
+          c.str(l, 'personId', lp);
+          if (l.role !== 'lead' && l.role !== 'deputy') c.err(`${lp}.role`, 'error.type');
+          if (seen.has(l.personId)) c.err(`${lp}.personId`, 'error.id.duplicate');
+          seen.add(l.personId);
+        },
+        LIMITS.leaders,
+      );
+    }
     optRef(o, 'skillFamilyId', p, families);
     optRef(o, 'companyId', p, companies);
     if (o.kind !== undefined && !(isStr(o.kind) && levels.includes(o.kind)))

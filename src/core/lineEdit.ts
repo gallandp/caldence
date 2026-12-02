@@ -2,7 +2,16 @@ import { addItem, newId } from './edit';
 import { removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
-import type { LineKind, LineLevel, LineUnit, Person, Workspace } from './model';
+import {
+  setUnitLeaders,
+  unitLeaders,
+  type LineKind,
+  type LineLeader,
+  type LineLevel,
+  type LineUnit,
+  type Person,
+  type Workspace,
+} from './model';
 import { validate, type Result } from './validate';
 
 /**
@@ -70,6 +79,8 @@ export function updateLineUnit(
     name?: string;
     parentId?: string | null;
     managerPersonId?: string | null;
+    /** Leads and deputies (#579); an empty list clears them. Wins over `managerPersonId`. */
+    leaders?: LineLeader[];
     skillFamilyId?: string | null;
     /** The level (#399); `null` goes back to deriving it. */
     kind?: LineKind | null;
@@ -84,11 +95,23 @@ export function updateLineUnit(
     if (!n.ok) return n;
     unit.name = n.value;
   }
-  for (const key of ['parentId', 'managerPersonId', 'skillFamilyId', 'kind'] as const) {
+  for (const key of ['parentId', 'skillFamilyId', 'kind'] as const) {
     const value = patch[key];
     if (value === undefined) continue;
     if (value === null) delete unit[key];
     else (unit as Record<typeof key, string>)[key] = value;
+  }
+  if (patch.leaders !== undefined) setUnitLeaders(unit, patch.leaders);
+  else if (patch.managerPersonId !== undefined) {
+    // Only the first lead changes; other leads and deputies stay (#579).
+    const first = unitLeaders(unit).find((l) => l.role === 'lead');
+    const rest = unitLeaders(unit).filter((l) => l !== first);
+    setUnitLeaders(unit, [
+      ...(patch.managerPersonId
+        ? [{ personId: patch.managerPersonId, role: 'lead' as const }]
+        : []),
+      ...rest,
+    ]);
   }
   linkCompany(out, unit);
   return checked(out, out);

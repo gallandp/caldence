@@ -261,8 +261,44 @@ export interface LineUnit {
   /** A company unit is the company of #315 for the people below it. */
   companyId?: string;
   parentId?: string;
+  /** The first lead (#316); kept in step with `leaders`, so older files and code still read it. */
   managerPersonId?: string;
+  /** Everyone who leads the unit (#579): several equal leads and their deputies, in order. */
+  leaders?: LineLeader[];
   skillFamilyId?: string;
+}
+
+/** A person leading a line unit (#579): a lead (several are equal) or a deputy. */
+export interface LineLeader {
+  personId: string;
+  role: 'lead' | 'deputy';
+}
+
+/** The unit's leaders (#579); a file with only `managerPersonId` has that person as its lead. */
+export function unitLeaders(unit: LineUnit): LineLeader[] {
+  const list = unit.leaders ?? [];
+  const manager = unit.managerPersonId;
+  // A build before #579 changes only `managerPersonId`: then that person leads first.
+  if (manager === undefined || list.find((l) => l.role === 'lead')?.personId === manager)
+    return list;
+  return [{ personId: manager, role: 'lead' }, ...list.filter((l) => l.personId !== manager)];
+}
+
+/** Stores `leaders` on the unit and keeps `managerPersonId` as its first lead (#579). */
+export function setUnitLeaders(unit: LineUnit, leaders: LineLeader[]): void {
+  // A person named twice is kept once, at the first place, as lead if any entry says so.
+  const list: LineLeader[] = [];
+  for (const l of leaders) {
+    const known = list.find((x) => x.personId === l.personId);
+    if (!known) list.push({ ...l });
+    else if (l.role === 'lead') known.role = 'lead';
+  }
+  const first = list.find((l) => l.role === 'lead');
+  // A single lead needs no list: `managerPersonId` says it, as in files before #579.
+  if (list.length > 1 || list[0]?.role === 'deputy') unit.leaders = list;
+  else delete unit.leaders;
+  if (first) unit.managerPersonId = first.personId;
+  else delete unit.managerPersonId;
 }
 
 export interface SkillFamily {

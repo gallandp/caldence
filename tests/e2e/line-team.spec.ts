@@ -328,8 +328,8 @@ test('line units and skills are managed in place', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Add line unit' });
   await dialog.getByLabel('Name of the line unit').fill('Orvalis Markt');
   await dialog.getByLabel('Belongs to').selectOption({ label: 'Orvalis' });
-  await dialog.getByLabel('Line manager').fill('Ruth');
-  await expect(dialog.getByText('Pick someone from the staff')).toBeVisible();
+  await dialog.getByLabel('Name of leader 1').fill('Ruth');
+  await expect(dialog.getByText('Pick people from the staff')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Markt');
 
@@ -630,11 +630,43 @@ test('a new line manager is typed in and joins the line unit (#578)', async ({ p
   await page.locator('.switcher').getByRole('button', { name: 'Add line unit' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add line unit' });
   await dialog.getByLabel('Name of the line unit').fill('Orvalis Werk');
-  await dialog.getByLabel('Line manager').fill('Mira Holt');
+  await dialog.getByLabel('Name of leader 1').fill('Mira Holt');
   await expect(dialog.getByText('Mira Holt will be added as a new person.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Werk');
 
   await showView(page, 'Staff');
   await expect(panel(page, 'Staff').locator('tbody tr')).toContainText(['Mira Holt']);
+});
+
+test('a line unit has several equal leads and a deputy (#579)', async ({ page }) => {
+  await openWorkspaceFile(page, lineWorkspace(), 'line.caldence.json');
+  await toWorld(page, 'Line');
+  await page.getByRole('button', { name: 'Team actions' }).click();
+  await page.locator('.switcher').getByRole('button', { name: 'Add line unit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add line unit' });
+  await dialog.getByLabel('Name of the line unit').fill('Orvalis Holding');
+  await dialog.getByLabel('Name of leader 1').fill('Ruth');
+  await dialog.getByRole('button', { name: '+ Another person' }).click();
+  await expect(dialog.getByLabel('Name of leader 2')).toBeFocused();
+  await dialog.getByLabel('Name of leader 2').fill('Ines Varga');
+  await dialog.getByLabel('Role of leader 2').selectOption({ label: 'Lead' });
+  await dialog.getByRole('button', { name: '+ Another person' }).click();
+  await expect(dialog.getByLabel('Role of leader 3')).toHaveValue('deputy');
+  await dialog.getByLabel('Name of leader 3').fill('Tomas Reek');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('.switcher .pick .label')).toHaveText('Orvalis Holding');
+
+  await showView(page, 'Overview');
+  await expect(panel(page, 'Overview')).toContainText(
+    'Led by Ruth, Ines Varga · Deputy: Tomas Reek',
+  );
+
+  // Removing a leader in the dialog keeps the others.
+  await page.getByRole('button', { name: 'Team actions' }).click();
+  await page.locator('.switcher').getByRole('button', { name: 'Edit …' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit Orvalis Holding' });
+  await edit.getByRole('button', { name: 'Remove leader 1' }).click();
+  await edit.getByRole('button', { name: 'Apply' }).click();
+  await expect(panel(page, 'Overview')).toContainText('Led by Ines Varga · Deputy: Tomas Reek');
 });
