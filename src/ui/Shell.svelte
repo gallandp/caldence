@@ -326,8 +326,10 @@
   /** The world tag repeats the level when one names the other ("Products" · "Product"): skip it then. */
   const worldTagShown = $derived.by(() => {
     const world = $t(inLine ? 'world.line' : 'world.product').toLowerCase();
-    const word = (level ?? '').toLowerCase();
-    return !(word && (world.startsWith(word) || word.startsWith(world)));
+    const first = (level ?? '').toLowerCase().split(/\s+/)[0] ?? '';
+    const stem = (w: string) => w.replace(/(e|s)$/, '');
+    // Same word up to a plural ending, or a compound starting with it ("Linienteam").
+    return !(first && (stem(first) === stem(world) || first.startsWith(world)));
   });
   const scope = (id: ViewId) =>
     id === 'team' || scopeName === '' ? level : `${scopeName} · ${level}`;
