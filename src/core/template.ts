@@ -177,7 +177,7 @@ function shiftRule(rule: Rule, shift: number): Rule {
  * A second team from a template with an area joins the area that holds the first one.
  * If its teams were all removed, the empty area with the template's name is taken again.
  */
-function joinedArea(ws: Workspace, tpl: Template): Area | undefined {
+export function joinedArea(ws: Workspace, tpl: Template): Area | undefined {
   if (!tpl.area) return undefined;
   const name = norm(tpl.area.name);
   return (
@@ -222,7 +222,13 @@ export function applyTemplate(
    * `joinArea`: with a template that has an area, the team joins this area (an id), or `null`
    * always starts a new area. Left out, the team joins the area of the same template, if any.
    */
-  opts: { name: string; today: ISODate; joinArea?: string | null },
+  opts: {
+    name: string;
+    today: ISODate;
+    joinArea?: string | null;
+    /** A new area from the template goes inside this area (#541), e.g. a train in a portfolio. */
+    inArea?: string;
+  },
 ): Result<[Workspace, string]> {
   const out = structuredClone(ws);
   const tpl = structuredClone(template);
@@ -297,6 +303,7 @@ export function applyTemplate(
       ...area,
       id: newId('a', unitIds(out)),
       teamIds: [teamId],
+      ...(opts.inArea !== undefined ? { parentId: opts.inArea } : {}),
       cadence: { ...area.cadence, start: addDays(area.cadence.start, shift) },
       members: [],
       memberHours: {},

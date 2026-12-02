@@ -176,3 +176,33 @@ describe('nested areas in the matrix and the export (#541)', () => {
     expect(teamC.slice(0, 2)).toEqual(['Norden', null]);
   });
 });
+
+describe('templates into an upper level (#541)', () => {
+  it('a SAFe template creates its train inside an existing portfolio', async () => {
+    const { applyTemplate } = await import('../../src/core/template');
+    const { BUILTIN_TEMPLATES } = await import('../../src/data/templates');
+    const { emptyWorkspace } = await import('../../src/core/model');
+    let ws = emptyWorkspace('2027-01-04');
+    const lv = setProductLevels(ws, [
+      { id: 'pl1', name: 'Portfolio' },
+      { id: 'area' },
+      { id: 'team' },
+    ]);
+    expect(lv.ok).toBe(true);
+    if (!lv.ok) return;
+    const pf = addArea(lv.value, 'Norden', [], { level: 'pl1' });
+    expect(pf.ok).toBe(true);
+    if (!pf.ok) return;
+    [ws] = pf.value;
+    const r = applyTemplate(ws, BUILTIN_TEMPLATES.safe.en, {
+      name: 'Star',
+      today: '2027-01-04',
+      inArea: pf.value[1],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const train = r.value[0].areas.find((a) => a.teamIds.includes(r.value[1]))!;
+    expect(train.parentId).toBe(pf.value[1]);
+    expect(train.members).toEqual([]);
+  });
+});
