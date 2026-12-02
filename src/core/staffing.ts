@@ -56,7 +56,7 @@ export function boardPeople(ws: Workspace, unitId: string, locale = 'de'): Board
     .map((person) => ({
       person,
       contract: contractFte(ws, person.id),
-      free: freeFte(ws, person.id),
+      free: freeFte(ws, person.id, { from: today() }),
       products: ws.teams.filter((t) => t.members.some((m) => m.personId === person.id)).length,
     }))
     .sort((a, b) => b.free - a.free || a.person.name.localeCompare(b.person.name, locale));
