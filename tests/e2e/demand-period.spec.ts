@@ -51,3 +51,33 @@ test('demand period: create, validate, edit, ended, file without dates (#563)', 
   const axe = await new AxeBuilder({ page }).include('[data-demand-card]').analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test('assignment period: edit, order error, undo at 390 px (#581)', async ({ page }) => {
+  await page.goto('/');
+  await openWorkspaceFile(page, demandWorkspace());
+  await pickUnit(page, 'Team Delta');
+  await openTeamView(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = page.locator('[data-demand-card]');
+  const jordan = card.locator('[data-demand="d1"] [data-who="person-jordan"]');
+  await expect(jordan.locator('[data-who-period]')).toHaveCount(0);
+
+  await jordan.getByRole('button', { name: 'Change the period of Jordan' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Period of Jordan' });
+  await dialog.getByLabel('From').fill('2027-06-30');
+  await dialog.getByLabel('To').fill('2027-03-01');
+  await expect(dialog.getByRole('alert')).toContainText('The end (To) is before the start');
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  await dialog.getByLabel('To').fill('2027-09-30');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(jordan.locator('[data-who-period]')).toHaveText('06/30/2027–09/30/2027');
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await undo.click();
+  await expect(jordan.locator('[data-who-period]')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Period change undone.' })).toBeVisible();
+});

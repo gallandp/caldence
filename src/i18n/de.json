@@ -2027,5 +2027,11 @@
   "line.timeline.person": "Person {n}",
   "line.timeline.list": "Als Liste zeigen",
   "line.timeline.empty": "Hier gehört noch niemand dazu.",
-  "assign.period": "Zeitraum der Zuordnung (leer: wie der Bedarf)"
+  "assign.period": "Zeitraum der Zuordnung (leer: wie der Bedarf)",
+  "assign.editPeriod": "Zeitraum …",
+  "assign.editPeriod.for": "Zeitraum von {name} ändern",
+  "assign.editPeriod.title": "Zeitraum von {name}",
+  "assign.editPeriod.done": "Zeitraum von {name} geändert: {period}.",
+  "assign.editPeriod.undone": "Zeitraumänderung rückgängig gemacht.",
+  "assign.demandPeriod": "Bedarf {period}"
 }
