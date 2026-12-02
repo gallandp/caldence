@@ -46,12 +46,11 @@
   const active = $derived(teams.find((x) => x.id === $activeTeamId));
   const activeArea = $derived(areas.find((x) => x.id === $activeTeamId));
   /** An area's own level word (#585), for texts that use `{levelArea}`. */
-  function areaWord(a: Area): { levelArea: string; levelAreaLc: string } {
-    const own = areaLevel($workspace.settings, a);
-    if (own === 'area') return { levelArea: $levels.area, levelAreaLc: $levels.areaLc };
-    const word = productLevelWord($levels, $workspace.settings, own);
-    return { levelArea: word, levelAreaLc: word };
+  function areaWord(a: Area): { levelArea: string; levelAreaLc: string } | undefined {
+    const word = productLevelWord($levels, $workspace.settings, areaLevel($workspace.settings, a));
+    return word === $levels.area ? undefined : { levelArea: word, levelAreaLc: word };
   }
+  const activeWords = $derived(activeArea ? areaWord(activeArea) : undefined);
   /** The organisation (#313): the top entry once there is something to group. */
   const showOrg = $derived(hasOrgLevel($workspace));
   const activeOrg = $derived(showOrg && $activeTeamId === ORG_UNIT);
@@ -579,14 +578,14 @@
       {:else if activeArea}
         {@const area = activeArea}
         <button type="button" onclick={() => run(() => openDialog('renameArea'))}
-          >{$t('area.rename')}</button
+          >{$t('area.rename', activeWords)}</button
         >
         <button type="button" onclick={() => run(() => areaDialog?.show(area))}
           >{$t('area.teams')}</button
         >
         <hr />
         <button type="button" class="danger" onclick={() => run(() => (confirming = true))}
-          >{$t('area.delete')}</button
+          >{$t('area.delete', activeWords)}</button
         >
       {:else}
         <button type="button" onclick={() => run(() => openDialog('rename'))}
@@ -636,10 +635,11 @@
               : mode === 'renameLine'
                 ? 'line.rename'
                 : 'area.rename',
+        activeWords,
       )}
     </h2>
     <div class="field">
-      <label for="{uid}-name">{$t(nameLabel)}</label>
+      <label for="{uid}-name">{$t(nameLabel, activeWords)}</label>
       <input
         id="{uid}-name"
         type="text"
@@ -679,14 +679,17 @@
       })
     : activeArea
       ? [
-          $t('area.delete.message'),
+          $t('area.delete.message', activeWords),
           areaLoss.events + areaLoss.people > 0 ? $t('area.delete.goes', areaLoss) : '',
           $t('area.undo'),
         ]
           .filter(Boolean)
           .join(' ')
       : $t('team.delete.message')}
-  confirmLabel={$t(activeLine ? 'line.unit.delete' : activeArea ? 'area.delete' : 'team.delete')}
+  confirmLabel={$t(
+    activeLine ? 'line.unit.delete' : activeArea ? 'area.delete' : 'team.delete',
+    activeWords,
+  )}
   discard={false}
   onchoose={onConfirm}
 />

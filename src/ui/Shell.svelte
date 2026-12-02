@@ -282,14 +282,13 @@
   /** The organisation is selected (#313): Calendar and Load show everything. */
   const activeOrg = $derived($activeTeamId === ORG_UNIT);
   const lineLevel = $derived(activeLine ? lineKind($workspace, activeLine.id) : 'team');
-  /** With an area selected, the Team entry is the area's page and carries the upper level name. */
   /** The selected area's own level word (#585) for `{levelArea}` in view names. */
   const ownAreaLevel = $derived(activeArea ? areaLevel($workspace.settings, activeArea) : 'area');
   const areaWords = $derived.by(() => {
-    if (ownAreaLevel === 'area') return undefined;
     const word = productLevelWord($levels, $workspace.settings, ownAreaLevel);
-    return { levelArea: word, levelAreaLc: word };
+    return word === $levels.area ? undefined : { levelArea: word, levelAreaLc: word };
   });
+  /** With an area selected, the Team entry is the area's page and carries the upper level name. */
   const viewKey = (id: ViewId) =>
     id === 'team' && activeLine
       ? 'view.lineOverview'
