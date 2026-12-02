@@ -348,6 +348,13 @@
               {@render unitRow(row)}
             {/each}
           {/each}
+          {#if m.noLine && groupBy}
+            <tr class="row-group">
+              <th scope="rowgroup" colspan={m.columns.length + 2}>
+                <span class="row-group-name">{$t('matrix.noLine')}</span>
+              </th>
+            </tr>
+          {/if}
           {#if m.noLine}
             <tr class="unit no-line">
               <th scope="row">
@@ -549,6 +556,7 @@
   tr.row-group > th {
     position: static;
     max-width: none;
+    overflow: visible;
     padding-top: 0.9rem;
     background: var(--surface);
     color: var(--text);
@@ -556,6 +564,10 @@
   }
   .row-group-name {
     display: inline-block;
+    max-width: min(18rem, 80vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
     position: sticky;
     left: 0.6rem;
   }
