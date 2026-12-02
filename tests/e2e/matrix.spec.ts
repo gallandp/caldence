@@ -136,3 +136,22 @@ test('an empty matrix offers one way to assign members in both worlds (#17)', as
   await expect(matrix.getByRole('table')).toHaveCount(0);
   await expect(matrix.getByRole('button', { name: 'Assign members' })).toBeVisible();
 });
+
+test('rows can be grouped by a line level and the choice is remembered (#542)', async ({
+  page,
+}) => {
+  const table = await openMatrix(page);
+  const groupBy = page.getByRole('combobox', { name: 'Group rows by' });
+  await expect(groupBy).toHaveValue('');
+  await expect(table.getByRole('rowheader', { name: 'Orvalis', exact: true })).toHaveCount(0);
+
+  await groupBy.selectOption({ label: 'Specialist group' });
+  await expect(table.getByRole('rowheader', { name: 'Orvalis', exact: true })).toBeVisible();
+  await expect(table.getByRole('rowheader', { name: /Orvalis Ware/ })).toBeVisible();
+
+  await page.reload();
+  await openMatrix(page);
+  await expect(page.getByRole('combobox', { name: 'Group rows by' })).toHaveValue('group');
+  await page.getByRole('combobox', { name: 'Group rows by' }).selectOption('');
+  await expect(table.getByRole('rowheader', { name: 'Orvalis', exact: true })).toHaveCount(0);
+});
