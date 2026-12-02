@@ -1,5 +1,5 @@
 import type { ISODate } from './date';
-import type { Assignment, Team, Workspace } from './model';
+import { setUnitLeaders, unitLeaders, type Assignment, type Team, type Workspace } from './model';
 import { clamp, covers, dated, pick, setPeriod, today, type Period } from './period';
 import { record } from './record';
 import { validate, type Result } from './validate';
@@ -234,7 +234,12 @@ export function removeLineUnit(ws: Workspace, unitId: string): Workspace {
 /** What a person's removal also deletes from the line data: assignments and manager entries. */
 export function forgetPerson(ws: Workspace, personId: string): void {
   if (ws.assignments) ws.assignments = ws.assignments.filter((a) => a.personId !== personId);
-  for (const u of ws.lineUnits ?? []) if (u.managerPersonId === personId) delete u.managerPersonId;
+  for (const u of ws.lineUnits ?? [])
+    if (unitLeaders(u).some((l) => l.personId === personId))
+      setUnitLeaders(
+        u,
+        unitLeaders(u).filter((l) => l.personId !== personId),
+      );
 }
 
 /** True when the file holds line data that exports leave out unless asked (#315 data rules). */

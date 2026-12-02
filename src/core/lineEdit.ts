@@ -2,7 +2,15 @@ import { addItem, newId } from './edit';
 import { removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
-import type { LineKind, LineLevel, LineUnit, Person, Workspace } from './model';
+import {
+  setUnitLeaders,
+  type LineKind,
+  type LineLeader,
+  type LineLevel,
+  type LineUnit,
+  type Person,
+  type Workspace,
+} from './model';
 import { validate, type Result } from './validate';
 
 /**
@@ -70,6 +78,8 @@ export function updateLineUnit(
     name?: string;
     parentId?: string | null;
     managerPersonId?: string | null;
+    /** Leads and deputies (#579); an empty list clears them. Wins over `managerPersonId`. */
+    leaders?: LineLeader[];
     skillFamilyId?: string | null;
     /** The level (#399); `null` goes back to deriving it. */
     kind?: LineKind | null;
@@ -90,6 +100,8 @@ export function updateLineUnit(
     if (value === null) delete unit[key];
     else (unit as Record<typeof key, string>)[key] = value;
   }
+  if (patch.leaders !== undefined) setUnitLeaders(unit, patch.leaders);
+  else if (patch.managerPersonId !== undefined) delete unit.leaders;
   linkCompany(out, unit);
   return checked(out, out);
 }

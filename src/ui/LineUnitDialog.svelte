@@ -8,7 +8,14 @@
     lowestLineLevel,
   } from '../core/lineLevels';
   import { lineKind, lineTree, parentChoices } from '../core/lineStaff';
-  import { lineSelection, type LineKind, type LineUnit } from '../core/model';
+  import {
+    lineSelection,
+    unitLeaders,
+    type LineKind,
+    type LineLeader,
+    type LineUnit,
+    type Workspace,
+  } from '../core/model';
   import { levels, translate as t } from '../i18n';
   import { lineLevelWord } from '../i18n/levels';
   import { activeTeamId, workspace } from './state/workspace';
@@ -48,8 +55,12 @@
       : -1;
     return $levels.lineLevels.filter((l, i) => l.company || i >= from || l.id === shownKind);
   });
-  /** The manager by name (#578): an existing person, or a new one created on save. */
-  let managerName = $state('');
+  /**
+   * The unit's leads and deputies by name (#578, #579): each an existing person, or a new one
+   * created on save. `id` is the person the row showed when the dialog opened.
+   */
+  type LeaderRow = { name: string; role: LineLeader['role']; id?: string };
+  let leaders = $state<LeaderRow[]>([]);
   let familyId = $state('');
   let error = $state('');
   let general = $state('');
@@ -68,9 +79,35 @@
     [...$workspace.people].sort((a, b) => a.name.localeCompare(b.name, $workspace.settings.locale)),
   );
   const families = $derived($workspace.skillFamilies ?? []);
-  const newManager = $derived(
-    managerName.trim() !== '' && !people.some((p) => personKey(p.name) === personKey(managerName)),
-  );
+  const known = $derived(new Set(people.map((p) => personKey(p.name))));
+  const isNew = (row: LeaderRow) => row.name.trim() !== '' && !known.has(personKey(row.name));
+  const focusRow = (i: number) =>
+    dialog?.querySelector<HTMLInputElement>(`[id="${uid}-leader-${i}"]`)?.focus();
+
+  async function addLeader() {
+    leaders.push({ name: '', role: leaders.some((l) => l.role === 'lead') ? 'deputy' : 'lead' });
+    await tick();
+    focusRow(leaders.length - 1);
+  }
+
+  async function removeLeader(i: number) {
+    leaders.splice(i, 1);
+    if (leaders.length === 0) leaders.push({ name: '', role: 'lead' });
+    await tick();
+    focusRow(Math.min(i, leaders.length - 1));
+  }
+
+  /** Turns the rows into leaders, adding people for new names; blank rows are skipped. */
+  function withLeaders(ws: Workspace, unitId: string): [Workspace, LineLeader[]] {
+    let out = ws;
+    const list: LineLeader[] = [];
+    for (const row of leaders) {
+      const [next, personId] = managerByName(out, row.name, unitId, row.id);
+      out = next;
+      if (personId) list.push({ personId, role: row.role });
+    }
+    return [out, list];
+  }
 
   /** Opens the dialog for `of`, or to add a unit below `under`. */
   export async function show(of?: LineUnit, under?: string) {
@@ -83,7 +120,11 @@
     // user picks another one, so a unit without a stored level can still get units below it.
     kind = of ? lineKind($workspace, of.id) : lowestLineLevel($workspace.settings);
     shownKind = kind;
-    managerName = $workspace.people.find((p) => p.id === of?.managerPersonId)?.name ?? '';
+    leaders = (of ? unitLeaders(of) : []).flatMap((l) => {
+      const person = $workspace.people.find((p) => p.id === l.personId);
+      return person ? [{ name: person.name, role: l.role, id: person.id }] : [];
+    });
+    if (leaders.length === 0) leaders = [{ name: '', role: 'lead' }];
     familyId =
       of?.skillFamilyId ??
       $workspace.lineUnits?.find((u) => u.id === (of?.parentId ?? under))?.skillFamilyId ??
@@ -111,24 +152,15 @@
     let newId: string | undefined;
     const result = workspace.apply((ws) => {
       if (target) {
-        const [withManager, managerPersonId] = managerByName(
-          ws,
-          managerName,
-          target.id,
-          target.managerPersonId,
-        );
-        return updateLineUnit(withManager, target.id, {
-          name,
-          ...patch,
-          managerPersonId: managerPersonId ?? null,
-        });
+        const [withPeople, list] = withLeaders(ws, target.id);
+        return updateLineUnit(withPeople, target.id, { name, ...patch, leaders: list });
       }
       const added = addLineUnit(ws, name, (company ? '' : parentId) || undefined);
       if (!added.ok) return added;
       const [withUnit, id] = added.value;
       newId = id;
-      const [next, managerPersonId] = managerByName(withUnit, managerName, id);
-      const done = updateLineUnit(next, id, { ...patch, managerPersonId: managerPersonId ?? null });
+      const [next, list] = withLeaders(withUnit, id);
+      const done = updateLineUnit(next, id, { ...patch, leaders: list });
       return done.ok ? { ok: true, value: [done.value, id] as [typeof next, string] } : done;
     });
     if (!result.ok) {
@@ -193,26 +225,43 @@
         {$t('line.unit.parent.hint', { company: $levels.lineCompany, team: $levels.lineTeam })}
       </p>
     </div>
-    <div class="field">
-      <label for="{uid}-manager">{$t('line.unit.manager')}</label>
-      <input
-        id="{uid}-manager"
-        type="text"
-        list="{uid}-people"
-        autocomplete="off"
-        placeholder={$t('line.unit.manager.placeholder')}
-        bind:value={managerName}
-        maxlength="200"
-        aria-describedby="{uid}-manager-hint"
-      />
+    <fieldset class="field leaders" aria-describedby="{uid}-leaders-hint">
+      <legend>{$t('line.unit.leaders')}</legend>
       <datalist id="{uid}-people">
         {#each people as p (p.id)}<option value={p.name}></option>{/each}
       </datalist>
-      <p class="hint" id="{uid}-manager-hint">{$t('line.unit.manager.hint')}</p>
-      <p class="hint" role="status">
-        {newManager ? $t('line.unit.manager.new', { name: managerName.trim() }) : ''}
-      </p>
-    </div>
+      {#each leaders as row, i (i)}
+        <div class="leader">
+          <input
+            id="{uid}-leader-{i}"
+            type="text"
+            list="{uid}-people"
+            autocomplete="off"
+            maxlength="200"
+            placeholder={$t('line.unit.manager.placeholder')}
+            aria-label={$t('line.unit.leader.name', { n: i + 1 })}
+            bind:value={row.name}
+          />
+          <select aria-label={$t('line.unit.leader.role', { n: i + 1 })} bind:value={row.role}>
+            <option value="lead">{$t('line.unit.leader.lead')}</option>
+            <option value="deputy">{$t('line.unit.leader.deputy')}</option>
+          </select>
+          <button
+            type="button"
+            class="remove"
+            aria-label={$t('line.unit.leader.remove', { n: i + 1 })}
+            onclick={() => removeLeader(i)}>×</button
+          >
+        </div>
+        {#if isNew(row)}
+          <p class="hint" role="status">
+            {$t('line.unit.manager.new', { name: row.name.trim() })}
+          </p>
+        {/if}
+      {/each}
+      <button type="button" class="add" onclick={addLeader}>{$t('line.unit.leader.add')}</button>
+      <p class="hint" id="{uid}-leaders-hint">{$t('line.unit.manager.hint')}</p>
+    </fieldset>
     <div class="field">
       <label for="{uid}-family">{$t('line.unit.family')}</label>
       <select id="{uid}-family" bind:value={familyId}>
@@ -269,6 +318,30 @@
     padding: 0.4rem 0.5rem;
     min-width: 0;
     min-height: 2.5rem;
+  }
+  fieldset.leaders {
+    border: 0;
+    padding: 0;
+    margin: 0 0 var(--space);
+    min-width: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: 0.25rem;
+  }
+  .leader {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .leader input {
+    flex: 1 1 8rem;
+  }
+  .remove {
+    min-width: 2.5rem;
+  }
+  .add {
+    align-self: flex-start;
   }
   .hint {
     margin: 0;

@@ -608,6 +608,20 @@ function checkLine(c: Checker, w: Obj, ids: { roles: Set<string>; people: Set<st
     c.str(o, 'name', p);
     optRef(o, 'parentId', p, units);
     optRef(o, 'managerPersonId', p, ids.people);
+    if (o.leaders !== undefined) {
+      const seen = new Set<unknown>();
+      c.each(
+        o.leaders,
+        `${p}.leaders`,
+        (l, lp) => {
+          c.ref(l, 'personId', lp, ids.people);
+          if (l.role !== 'lead' && l.role !== 'deputy') c.err(`${lp}.role`, 'error.type');
+          if (seen.has(l.personId)) c.err(`${lp}.personId`, 'error.id.duplicate');
+          seen.add(l.personId);
+        },
+        LIMITS.leaders,
+      );
+    }
     optRef(o, 'skillFamilyId', p, families);
     optRef(o, 'companyId', p, companies);
     if (o.kind !== undefined && !(isStr(o.kind) && levels.includes(o.kind)))

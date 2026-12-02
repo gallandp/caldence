@@ -28,6 +28,8 @@ export const LIMITS = {
   demandsPerTeam: 50,
   assignments: 5000,
   lineUnits: 200,
+  /** Leads and deputies of one line unit (#579). */
+  leaders: 20,
   /** Number of line levels a file may define (#408); the tree is at most that deep. */
   lineLevels: 8,
   /** Product levels incl. the team level (#541). */

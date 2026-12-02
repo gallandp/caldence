@@ -261,8 +261,34 @@ export interface LineUnit {
   /** A company unit is the company of #315 for the people below it. */
   companyId?: string;
   parentId?: string;
+  /** The first lead (#316); kept in step with `leaders`, so older files and code still read it. */
   managerPersonId?: string;
+  /** Everyone who leads the unit (#579): several equal leads and their deputies, in order. */
+  leaders?: LineLeader[];
   skillFamilyId?: string;
+}
+
+/** A person leading a line unit (#579): a lead (several are equal) or a deputy. */
+export interface LineLeader {
+  personId: string;
+  role: 'lead' | 'deputy';
+}
+
+/** The unit's leaders (#579); a file with only `managerPersonId` has that person as its lead. */
+export function unitLeaders(unit: LineUnit): LineLeader[] {
+  if (unit.leaders) return unit.leaders;
+  return unit.managerPersonId ? [{ personId: unit.managerPersonId, role: 'lead' }] : [];
+}
+
+/** Stores `leaders` on the unit and keeps `managerPersonId` as its first lead (#579). */
+export function setUnitLeaders(unit: LineUnit, leaders: LineLeader[]): void {
+  const seen = new Set<string>();
+  const list = leaders.filter((l) => !seen.has(l.personId) && seen.add(l.personId));
+  const first = list.find((l) => l.role === 'lead');
+  if (list.length > 0) unit.leaders = list;
+  else delete unit.leaders;
+  if (first) unit.managerPersonId = first.personId;
+  else delete unit.managerPersonId;
 }
 
 export interface SkillFamily {
