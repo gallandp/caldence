@@ -94,7 +94,7 @@
   }
   @media (min-width: 60.0625rem) {
     #app .content {
-      --head-gap: 1.5rem;
+      --head-gap: 0.75rem;
     }
   }
 
