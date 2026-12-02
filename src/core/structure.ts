@@ -1,3 +1,4 @@
+import { teamsBelow } from './productLevels';
 import { areaHours, capacity } from './load';
 import { attendees, type Area, type Workspace } from './model';
 
@@ -50,7 +51,8 @@ const hoursOf = (ws: Workspace, area: Area, personId: string): number =>
  * hours, or a meeting of the area invites them as "role X from every team".
  */
 export function areaStructure(ws: Workspace, area: Area): Structure {
-  const teams = area.teamIds.flatMap((id) => ws.teams.filter((t) => t.id === id));
+  // Every team below the area, nested areas' teams too (#541).
+  const teams = teamsBelow(ws, area).flatMap((id) => ws.teams.filter((t) => t.id === id));
   const invited = new Set(
     area.events.flatMap((e) =>
       e.participants.filter((p) => p.fromTeams).flatMap((p) => attendees(ws, area.id, p, e)),
@@ -71,7 +73,7 @@ export function areaStructure(ws: Workspace, area: Area): Structure {
     ...inArea,
   ]);
   const known = new Set(ws.people.map((p) => p.id));
-  const own = new Set(area.teamIds);
+  const own = new Set(teams.map((t) => t.id));
 
   const people = [...order]
     .filter((id) => known.has(id))

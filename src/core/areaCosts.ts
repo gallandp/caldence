@@ -1,3 +1,4 @@
+import { areaSubtree, teamsBelow } from './productLevels';
 import { unitCostSummary, meetingCost, type UnfilledRole } from './cost';
 import { capacity, occurrencesPerWeek } from './load';
 import {
@@ -150,7 +151,8 @@ export function areaCosts(
   area: Area,
   rate?: number,
 ): AreaCosts {
-  const teams = ws.teams.filter((t) => area.teamIds.includes(t.id));
+  const below = new Set(teamsBelow(ws, area));
+  const teams = ws.teams.filter((t) => below.has(t.id));
   const invited = new Set<string>();
   const teamRows = teams.map((t) => {
     const people = [...new Set(t.members.map((m) => m.personId))];
@@ -167,10 +169,25 @@ export function areaCosts(
   const areaRow = unitRow(ws, index, areaUnit, 0, rate, areaInvited);
   areaRow.share = 0;
   areaRow.noHours = false;
+  // The areas below it (#541): their own meetings and people count in the total.
+  const nested = areaSubtree(ws, area).slice(1);
+  const nestedRows = nested.map((a) => {
+    const unit = areaAsTeam(a);
+    const own = invitedTo(ws, unit);
+    own.forEach((p) => invited.add(p));
+    const row = unitRow(ws, index, unit, 0, rate, own);
+    row.share = 0;
+    row.noHours = false;
+    return row;
+  });
   const everyone = [
-    ...new Set([...areaPeople, ...teams.flatMap((t) => t.members.map((m) => m.personId))]),
+    ...new Set([
+      ...areaPeople,
+      ...nested.flatMap((a) => a.members.map((m) => m.personId)),
+      ...teams.flatMap((t) => t.members.map((m) => m.personId)),
+    ]),
   ];
-  const all = [...teamRows, areaRow];
+  const all = [...teamRows, areaRow, ...nestedRows];
   const hours = sum(all.map((r) => r.hours));
   const cap = sum(everyone.map((p) => capacity(ws, p, area.id))) + unfilledCapacity(ws, invited);
   const total: UnitRow = {
@@ -209,7 +226,12 @@ export function meetingCosts(
   area: Area,
   rate: number,
 ): CostlyMeeting[] {
-  const units = [...ws.teams.filter((t) => area.teamIds.includes(t.id)), areaAsTeam(area)];
+  // The area's own meetings, the teams' and those of the areas below it (#541).
+  const below = new Set(teamsBelow(ws, area));
+  const units = [
+    ...ws.teams.filter((t) => below.has(t.id)),
+    ...areaSubtree(ws, area).map(areaAsTeam),
+  ];
   const list: CostlyMeeting[] = [];
   for (const unit of units) {
     const horizon = new Map<string, number>();

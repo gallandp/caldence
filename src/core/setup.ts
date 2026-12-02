@@ -204,9 +204,11 @@ export interface LineSetupInput {
  */
 export function setupLine(ws: Workspace, input: LineSetupInput): Result<[Workspace, string]> {
   const teams = input.teams.map((t) => t.trim()).filter((t) => t !== '');
-  if (teams.length === 0) return fail('lineUnits', 'error.required');
-  let out = input.settings ? updateSettings(ws, input.settings) : ws;
   const lineName = input.lineName?.trim() ?? '';
+  // Line teams are optional (#567); without them a name or group must make the line.
+  if (teams.length === 0 && lineName === '' && !input.group?.trim())
+    return fail('lineUnits', 'error.required');
+  let out = input.settings ? updateSettings(ws, input.settings) : ws;
   if (lineName !== '') {
     const r = renameLine(out, lineName);
     if (!r.ok) return r;
@@ -226,5 +228,5 @@ export function setupLine(ws: Workspace, input: LineSetupInput): Result<[Workspa
     [out, id] = r.value;
     first ||= id;
   }
-  return { ok: true, value: [out, groupId ?? first] };
+  return { ok: true, value: [out, groupId ?? (first || ORG_UNIT)] };
 }

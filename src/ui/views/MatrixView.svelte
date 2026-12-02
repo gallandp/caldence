@@ -20,7 +20,9 @@
     selectedLineUnit,
   } from '../../core/model';
   import { formatNumber, levels, locale, translate as t } from '../../i18n';
-  import { lineLevelWord } from '../../i18n/levels';
+  import { areaLevels } from '../../core/productLevels';
+  import { lineLevelWord, productLevelWord } from '../../i18n/levels';
+  import { matrixColumns, setMatrixColumns } from '../state/matrixColumns';
   import { matrixGroup, setMatrixGroup } from '../state/matrixGroup';
   import { presenting } from '../state/present';
   import { workspace } from '../state/workspace';
@@ -51,7 +53,14 @@
 
   const uid = $props.id();
   const ws = $derived($workspace);
-  const m = $derived(buildMatrix(ws, selection, world, lineRootName(ws, $levels.org)));
+  /** The product levels the columns can be grouped by (#541), and the chosen one. */
+  const columnLevels = $derived(areaLevels(ws.settings));
+  const columnBy = $derived(
+    columnLevels.some((l) => l.id === $matrixColumns) ? $matrixColumns : '',
+  );
+  const m = $derived(
+    buildMatrix(ws, selection, world, lineRootName(ws, $levels.org), columnBy || undefined),
+  );
   /** Nobody committed anywhere: both worlds show the same empty state (#17). */
   const noCommitments = $derived(
     [...m.rows, ...(m.noLine ? [m.noLine] : [])].every((r) =>
@@ -301,6 +310,17 @@
           <option value="">{$t('matrix.groupBy.none')}</option>
           {#each groupLevels as l (l.id)}
             <option value={l.id}>{lineLevelWord($levels, l.id)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    {#if columnLevels.length > 1}
+      <label class="toggle">
+        {$t('matrix.columnsBy')}
+        <select value={columnBy} onchange={(e) => setMatrixColumns(e.currentTarget.value)}>
+          <option value="">{$t('matrix.columnsBy.own')}</option>
+          {#each columnLevels as l (l.id)}
+            <option value={l.id}>{productLevelWord($levels, ws.settings, l.id)}</option>
           {/each}
         </select>
       </label>

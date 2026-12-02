@@ -1,3 +1,4 @@
+import { teamsBelow } from './productLevels';
 import { addDays, diffDays, weekday, type ISODate } from './date';
 import {
   capacity,
@@ -127,7 +128,7 @@ export function compareCadences(
   from: ISODate,
   weeks: number,
 ): CadenceComparison {
-  const teams = area.teamIds.flatMap((id) => ws.teams.filter((t) => t.id === id));
+  const teams = teamsBelow(ws, area).flatMap((id) => ws.teams.filter((t) => t.id === id));
   const peer = area.cadence ? undefined : peerReference(teams);
   const reference = area.cadence
     ? { cadence: area.cadence, fromArea: true }

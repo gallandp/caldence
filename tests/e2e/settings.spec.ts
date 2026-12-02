@@ -399,7 +399,7 @@ test('colour radios can be chosen with the arrow keys', async ({ page }) => {
 
 test('level names rename the team labels, with presets and own names', async ({ page }) => {
   await openExample(page);
-  const choice = page.getByLabel('Levels');
+  const choice = page.getByLabel('Levels', { exact: true });
   await expect(choice).toHaveValue('area');
   await choice.selectOption({ label: 'Platform / Product' });
   await expect(page.getByRole('tab', { name: 'Product', exact: true })).toBeVisible();

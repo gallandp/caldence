@@ -334,10 +334,22 @@ export function addArea(
   ws: Workspace,
   name: string,
   teamIds: string[],
+  /** Nested areas (#541): the area it sits in and its level. */
+  place?: { parentId?: string; level?: string },
 ): Result<[Workspace, string]> {
   const id = newId('a', unitIds(ws));
   const out = structuredClone(ws);
-  out.areas.push({ id, name, teamIds: [], members: [], memberHours: {}, cycles: [], events: [] });
+  out.areas.push({
+    id,
+    name,
+    teamIds: [],
+    ...(place?.parentId !== undefined ? { parentId: place.parentId } : {}),
+    ...(place?.level !== undefined ? { level: place.level } : {}),
+    members: [],
+    memberHours: {},
+    cycles: [],
+    events: [],
+  });
   const result = setAreaTeams(out, id, teamIds, false);
   return result.ok ? { ok: true, value: [result.value, id] } : result;
 }
@@ -461,10 +473,19 @@ export function setCadenceLength(ws: Workspace, unitId: string, weeks: number): 
   return validate(out);
 }
 
-/** Removes an area with its own people, cycles and meetings; its teams stay, without an area. */
+/**
+ * Removes an area with its own people, cycles and meetings; its teams stay, without an area. The
+ * areas inside it move up to the area above it (#541).
+ */
 export function removeArea(ws: Workspace, areaId: string): Workspace {
   const out = structuredClone(ws);
+  const gone = out.areas.find((a) => a.id === areaId);
   out.areas = out.areas.filter((a) => a.id !== areaId);
+  for (const a of out.areas)
+    if (a.parentId === areaId) {
+      if (gone?.parentId === undefined) delete a.parentId;
+      else a.parentId = gone.parentId;
+    }
   return out;
 }
 
