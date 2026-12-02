@@ -13,6 +13,7 @@
   import { lowestLineLevel } from '../../core/lineLevels';
   import { ORG_UNIT, type LineUnit } from '../../core/model';
   import { formatNumber, formatPercent, levels, locale, translate as t } from '../../i18n';
+  import { leadersText } from '../leaders';
   import { lineLevelWord } from '../../i18n/levels';
   import LineUnitDialog from '../LineUnitDialog.svelte';
   import LineStaff from '../components/LineStaff.svelte';
@@ -59,7 +60,8 @@
   // The organisation, the root of the line (#395), is a group of all top units.
   const group = $derived(unit.id === ORG_UNIT || isLineGroup(ws, unit.id));
   const family = $derived(ws.skillFamilies?.find((f) => f.id === unit.skillFamilyId));
-  const manager = $derived(ws.people.find((p) => p.id === unit.managerPersonId));
+  // Leads and deputies (#579), by name.
+  const leadText = $derived(leadersText(ws, unit, $t));
   const kids = $derived(childUnits(ws, unit.id));
 
   const fte = (n: number) => formatNumber($locale, n, 1);
@@ -92,11 +94,7 @@
         >
         <span class="value name">{unit.name}</span>
         {#if !$presenting && unit.id !== ORG_UNIT}
-          <span class="sub"
-            >{manager
-              ? $t('line.tile.manager', { name: manager.name })
-              : $t('line.tile.noManager')}</span
-          >
+          <span class="sub">{leadText || $t('line.tile.noManager')}</span>
         {/if}
       </div>
       <div class="tile">

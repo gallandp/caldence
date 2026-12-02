@@ -10,6 +10,7 @@
   } from '../../core/lineStaff';
   import { ORG_UNIT, lineSelection, linePeople, type LineUnit } from '../../core/model';
   import { formatNumber, levels, locale, translate as t } from '../../i18n';
+  import { leadersText } from '../leaders';
   import { lineLevelWord } from '../../i18n/levels';
   import { initials } from '../avatar';
   import { presenting } from '../state/present';
@@ -64,8 +65,7 @@
   const peopleText = (n: number) => $t(n === 1 ? 'org.people.one' : 'org.people.other', { n });
   const unitsText = (n: number) =>
     $t(n === 1 ? 'line.tree.units.one' : 'line.tree.units.other', { n });
-  const managerOf = (u: LineUnit) =>
-    $presenting ? undefined : ws.people.find((p) => p.id === u.managerPersonId)?.name;
+  const managerOf = (u: LineUnit) => ($presenting ? '' : leadersText(ws, u, $t));
   /** Line units below a unit, at any depth. */
   const countBelow = (id: string): number => kids(id).reduce((n, k) => n + 1 + countBelow(k.id), 0);
   const meta = (u: LineUnit, group: boolean, withCount = false) => {
@@ -74,7 +74,7 @@
       // The level chosen for the unit (#399), else derived from whether it has units below (#408).
       lineLevelWord($levels, lineKind(ws, u.id)),
       withCount && group ? unitsText(countBelow(u.id)) : '',
-      manager ? $t('line.tile.manager', { name: manager }) : '',
+      manager,
     ]
       .filter(Boolean)
       .join(' · ');
