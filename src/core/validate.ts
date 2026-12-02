@@ -293,6 +293,25 @@ function checkAreaNesting(c: Checker, areas: unknown[], settings: unknown): void
       at = isStr(at.parentId) ? byId.get(at.parentId) : undefined;
     }
   });
+  // Role links (#338, #584) name a team of the area or of an area below it.
+  areas.forEach((a, i) => {
+    if (!isObj(a) || !Array.isArray(a.roleLinks)) return;
+    const below = new Set<unknown>();
+    const queue: Obj[] = [a];
+    const seen = new Set<Obj>();
+    while (queue.length > 0) {
+      const at = queue.shift()!;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      if (Array.isArray(at.teamIds)) for (const id of at.teamIds) below.add(id);
+      for (const x of areas)
+        if (isObj(x) && isStr(x.parentId) && x.parentId === at.id) queue.push(x);
+    }
+    a.roleLinks.forEach((l, j) => {
+      if (isObj(l) && isStr(l.teamId) && !below.has(l.teamId))
+        c.err(`areas.${i}.roleLinks.${j}.teamId`, 'error.ref.unknown');
+    });
+  });
 }
 
 /** The line level ids of raw settings, top-down (#408); the built-in ones without own levels. */
@@ -770,7 +789,8 @@ function checkArea(
       a.roleLinks,
       `${p}.roleLinks`,
       (l, lp) => {
-        c.ref(l, 'teamId', lp, own);
+        // A team of this area or of an area below it (#584); checked in checkAreaNesting.
+        c.ref(l, 'teamId', lp, ids.teams);
         c.ref(l, 'roleId', lp, ids.roles);
         c.ref(l, 'teamRoleId', lp, ids.roles);
         if (!isStr(l.teamId) || !isStr(l.roleId)) return;
