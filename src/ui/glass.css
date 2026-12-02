@@ -15,7 +15,6 @@
     :is(
       [role='tabpanel'] > :not(h2, .stack, .eyebrow),
       .stack .card,
-      .content > .bar:not(.context),
       .segmented,
       .kpi,
       .tile,
@@ -62,24 +61,26 @@
     }
   }
 
-  /* File bar: a pill with name, saved chip and actions. */
+  /* File bar: part of the page, not a floating card (Philipp, 2026-12-02). It sits flush on the
+     backdrop with only a hairline below, so the page header gets the room under it. */
   #app .content > .bar:not(.context) {
-    /* Above the filter bar that follows, so the file menu's panel is not covered (the blur makes
-     the bar its own stacking context). Margin plus padding stay within the old 2rem padding. */
+    /* Above the filter bar that follows, so the file menu's panel is not covered. */
     position: relative;
     z-index: 16;
-    margin: 0.75rem 0.75rem 0;
-    border-radius: 999px;
-    padding-inline: 1.25rem 0.6rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--glass-edge-line);
   }
   #app .content > .bar:not(.context) .buttons button {
     border-radius: 999px;
   }
-  @media (max-width: 40rem) {
-    #app .content > .bar:not(.context) {
-      margin: 0.4rem 0.4rem 0;
-      border-radius: 1.25rem;
-      padding: 0.4rem 0.35rem 0.4rem 0.75rem;
+  /* More air between the file bar and the page title. */
+  #app .content {
+    --head-gap: 1.25rem;
+  }
+  @container (min-width: 56rem) {
+    #app .content {
+      --head-gap: 2rem;
     }
   }
 
