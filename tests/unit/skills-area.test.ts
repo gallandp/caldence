@@ -36,6 +36,12 @@ describe('skills area (#592)', () => {
     expect(on.ok && on.value.people.every((p) => p.skillIds?.includes('s2'))).toBe(true);
     if (!on.ok) return;
     expect(on.value.people.find((p) => p.id === 'p3')!.skillIds).toEqual(['s1', 's2']);
+    // A holder keeps their order: giving s1 again to p3 leaves ['s1', 's2'] as it is.
+    const again = setSkillHolders(on.value, 's1', ['p3'], true);
+    expect(again.ok && again.value.people.find((p) => p.id === 'p3')!.skillIds).toEqual([
+      's1',
+      's2',
+    ]);
     const off = setSkillHolders(on.value, 's2', ids, false);
     expect(off.ok && off.value.people.some((p) => p.skillIds?.includes('s2'))).toBe(false);
     if (!off.ok) return;

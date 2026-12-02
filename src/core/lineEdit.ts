@@ -341,7 +341,8 @@ export function setSkillHolders(
   const out = structuredClone(ws);
   const ids = new Set(personIds);
   for (const p of out.people) {
-    if (!ids.has(p.id)) continue;
+    // Holders keep their own order; only people that change are touched.
+    if (!ids.has(p.id) || (p.skillIds?.includes(skillId) ?? false) === has) continue;
     const rest = (p.skillIds ?? []).filter((id) => id !== skillId);
     const next = has ? [...rest, skillId] : rest;
     if (next.length > 0) p.skillIds = next;
