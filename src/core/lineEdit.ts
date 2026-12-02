@@ -1,4 +1,6 @@
 import { addItem, newId } from './edit';
+import type { ISODate } from './date';
+import { ended, today } from './period';
 import { removeSkill } from './line';
 import { BUILT_IN_LINE_LEVELS, isCompanyLevel, lineLevels } from './lineLevels';
 import { lineKind } from './lineStaff';
@@ -298,5 +300,52 @@ export function updateLinePerson(
   }
   // A pseudonymous person exists only through a line unit (#333).
   if (person.pseudonymous && person.lineUnitId === undefined) delete person.pseudonymous;
+  return checked(out, out);
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Per skill (#592): how many people hold it, their contract FTE (the supply) and the FTE that
+ * current demands ask for (ended demands left out, #563). Demand above supply is a shortage hint.
+ * One pass over people and demands, so 300 skills and 500 people stay quick.
+ */
+export function skillFigures(
+  ws: Workspace,
+  on: ISODate = today(),
+): Map<string, { people: number; supply: number; demand: number }> {
+  const out = new Map((ws.skills ?? []).map((s) => [s.id, { people: 0, supply: 0, demand: 0 }]));
+  for (const p of ws.people)
+    for (const id of p.skillIds ?? []) {
+      const f = out.get(id);
+      if (!f) continue;
+      f.people += 1;
+      f.supply = round2(f.supply + (p.contractFte ?? 1));
+    }
+  for (const t of ws.teams)
+    for (const d of t.demands ?? []) {
+      const f = d.skillId ? out.get(d.skillId) : undefined;
+      if (f && !ended(d, on)) f.demand = round2(f.demand + d.fte);
+    }
+  return out;
+}
+
+/** Gives a skill to several people at once (`has`), or takes it from them (#592). */
+export function setSkillHolders(
+  ws: Workspace,
+  skillId: string,
+  personIds: string[],
+  has: boolean,
+): Result<Workspace> {
+  if (!ws.skills?.some((s) => s.id === skillId)) return fail('skills', 'error.ref.unknown');
+  const out = structuredClone(ws);
+  const ids = new Set(personIds);
+  for (const p of out.people) {
+    if (!ids.has(p.id)) continue;
+    const rest = (p.skillIds ?? []).filter((id) => id !== skillId);
+    const next = has ? [...rest, skillId] : rest;
+    if (next.length > 0) p.skillIds = next;
+    else delete p.skillIds;
+  }
   return checked(out, out);
 }

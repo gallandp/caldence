@@ -1,0 +1,473 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { removeSkill, removeSkillFamily } from '../../core/line';
+  import {
+    addSkill,
+    addSkillFamily,
+    familyUsage,
+    mergeSkill,
+    renameSkill,
+    renameSkillFamily,
+    setSkillHolders,
+    skillFigures,
+    skillUsage,
+  } from '../../core/lineEdit';
+  import type { Workspace } from '../../core/model';
+  import type { Result } from '../../core/validate';
+  import { formatNumber, locale, translate as t } from '../../i18n';
+  import { workspace } from '../state/workspace';
+  import ConfirmDialog, { type Choice } from './ConfirmDialog.svelte';
+
+  /**
+   * The skill catalog of the line (#592, before in a dialog #316/#389): skills per family with
+   * who holds them, the current demand and a shortage hint; add, rename, merge and delete skills
+   * and families, and give a skill to several people at once or take it from them. Skills are
+   * plain tags (epic #314), so there are no levels. Every change can be undone with Ctrl+Z.
+   */
+  let { prefer }: { prefer?: string } = $props();
+  const uid = $props.id();
+
+  let query = $state('');
+  let newFamily = $state('');
+  let newSkill = $state<Record<string, string>>({});
+  let error = $state('');
+  let deleting = $state<string | null>(null);
+  let deletingFamily = $state<string | null>(null);
+  let mergeFrom = $state('');
+  let mergeInto = $state('');
+  let merging = $state(false);
+
+  const ws = $derived($workspace);
+  // The unit's own family first, so a line team sees its skills at the top.
+  const families = $derived(
+    [...(ws.skillFamilies ?? [])].sort((a, b) => Number(b.id === prefer) - Number(a.id === prefer)),
+  );
+  const allSkills = $derived(ws.skills ?? []);
+  const figures = $derived(skillFigures(ws));
+  const needle = $derived(query.trim().toLocaleLowerCase());
+  const familyMatches = (name: string) =>
+    needle !== '' && name.toLocaleLowerCase().includes(needle);
+  const shown = (familyId: string, familyName: string) =>
+    allSkills.filter(
+      (s) =>
+        s.familyId === familyId &&
+        (needle === '' || familyMatches(familyName) || s.name.toLocaleLowerCase().includes(needle)),
+    );
+  const nameOf = (id: string) => allSkills.find((s) => s.id === id)?.name ?? id;
+  const fte = (n: number) => formatNumber($locale, n, 1);
+
+  function apply(change: (ws: Workspace) => Result<Workspace> | Result<[Workspace, string]>) {
+    const result = workspace.apply(change);
+    error = result.ok ? '' : (result.errors[0]?.key ?? 'error.type');
+    return result;
+  }
+
+  function onAddFamily(event: Event) {
+    event.preventDefault();
+    if (apply((w) => addSkillFamily(w, newFamily)).ok) newFamily = '';
+  }
+  function onAddSkill(familyId: string, event: Event) {
+    event.preventDefault();
+    if (apply((w) => addSkill(w, familyId, newSkill[familyId] ?? '')).ok) newSkill[familyId] = '';
+  }
+  function onConfirmMerge(choice: Choice) {
+    merging = false;
+    if (choice !== 'save') return;
+    const from = mergeFrom;
+    const into = mergeInto;
+    if (apply((w) => mergeSkill(w, from, into)).ok) mergeFrom = mergeInto = '';
+  }
+  function onConfirmDelete(choice: Choice) {
+    const id = deleting;
+    deleting = null;
+    if (choice === 'save' && id) apply((w) => ({ ok: true, value: removeSkill(w, id) }));
+  }
+  function onConfirmFamily(choice: Choice) {
+    const id = deletingFamily;
+    deletingFamily = null;
+    if (choice === 'save' && id) apply((w) => ({ ok: true, value: removeSkillFamily(w, id) }));
+  }
+
+  const peopleText = (n: number) => $t(n === 1 ? 'org.people.one' : 'org.people.other', { n });
+  const demandsText = (n: number) =>
+    $t(n === 1 ? 'line.skills.demands.one' : 'line.skills.demands.other', { n });
+  const familyName = (id: string | null) => families.find((f) => f.id === id)?.name ?? '';
+  const familyMessage = (id: string) => {
+    const u = familyUsage(ws, id);
+    const parts = [
+      u.skills > 0
+        ? $t(u.skills === 1 ? 'line.skills.count.one' : 'line.skills.count.other', { n: u.skills })
+        : '',
+      u.people > 0 ? peopleText(u.people) : '',
+      u.demands > 0 ? demandsText(u.demands) : '',
+      u.areas > 0 ? $t('line.skills.usage.areas', { n: u.areas }) : '',
+      u.lineUnits > 0 ? $t('line.skills.usage.lineUnits', { n: u.lineUnits }) : '',
+    ].filter(Boolean);
+    return parts.length === 0
+      ? $t('line.skills.deleteFamily.unused')
+      : $t('line.skills.deleteFamily.message', { usage: parts.join(' · ') });
+  };
+  const usageText = (id: string) => {
+    const u = skillUsage(ws, id);
+    return [peopleText(u.people), u.demands > 0 ? demandsText(u.demands) : '']
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  // Several people at once (#592): the people list ticks who holds the skill; saving applies it.
+  let holdersDialog: HTMLDialogElement | undefined = $state();
+  let holdersOf = $state('');
+  let holderQuery = $state('');
+  const picked = new SvelteSet<string>();
+  let holdersButton: HTMLElement | null = null;
+  const people = $derived([...ws.people].sort((a, b) => a.name.localeCompare(b.name)));
+  const shownPeople = $derived(
+    holderQuery.trim() === ''
+      ? people
+      : people.filter((p) =>
+          p.name.toLocaleLowerCase().includes(holderQuery.trim().toLocaleLowerCase()),
+        ),
+  );
+
+  async function openHolders(skillId: string, event: Event) {
+    holdersButton = event.currentTarget as HTMLElement;
+    holdersOf = skillId;
+    holderQuery = '';
+    picked.clear();
+    for (const p of ws.people) if (p.skillIds?.includes(skillId)) picked.add(p.id);
+    await tick();
+    holdersDialog?.showModal();
+  }
+  function pickShown(on: boolean) {
+    for (const p of shownPeople) {
+      if (on) picked.add(p.id);
+      else picked.delete(p.id);
+    }
+  }
+  function saveHolders() {
+    const id = holdersOf;
+    const add = [...picked];
+    const drop = ws.people.filter((p) => !picked.has(p.id)).map((p) => p.id);
+    const result = apply((w) => {
+      const on = setSkillHolders(w, id, add, true);
+      return on.ok ? setSkillHolders(on.value, id, drop, false) : on;
+    });
+    if (result.ok) holdersDialog?.close();
+  }
+</script>
+
+<div class="catalog">
+  <p class="hint">{$t('line.skills.hint')}</p>
+
+  <div class="row">
+    <div class="field grow">
+      <label for="{uid}-search">{$t('line.skills.search')}</label>
+      <input id="{uid}-search" type="search" bind:value={query} />
+    </div>
+    <form class="row" onsubmit={onAddFamily}>
+      <div class="field">
+        <label for="{uid}-new-family">{$t('line.skills.newFamily')}</label>
+        <input id="{uid}-new-family" type="text" bind:value={newFamily} />
+      </div>
+      <button type="submit" class="secondary">{$t('line.skills.addFamily')}</button>
+    </form>
+  </div>
+
+  {#if allSkills.length > 1}
+    <form
+      class="row merge"
+      onsubmit={(e) => {
+        e.preventDefault();
+        if (mergeFrom && mergeInto && mergeFrom !== mergeInto) merging = true;
+      }}
+    >
+      <div class="field grow">
+        <label for="{uid}-merge-from">{$t('line.skills.mergeFrom')}</label>
+        <select id="{uid}-merge-from" bind:value={mergeFrom}>
+          <option value=""></option>
+          {#each allSkills as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="{uid}-merge-into">{$t('line.skills.mergeInto')}</label>
+        <select id="{uid}-merge-into" bind:value={mergeInto}>
+          <option value=""></option>
+          {#each allSkills.filter((s) => s.id !== mergeFrom) as s (s.id)}
+            <option value={s.id}>{s.name}</option>
+          {/each}
+        </select>
+      </div>
+      <button type="submit" class="secondary" disabled={!mergeFrom || !mergeInto}
+        >{$t('line.skills.mergeShort')}</button
+      >
+    </form>
+  {/if}
+
+  {#if error}
+    <p class="field-error" role="alert">{$t(error, { path: $t('line.skills.name') })}</p>
+  {/if}
+
+  {#if families.length === 0}
+    <p class="hint">{$t('line.skills.noFamilies')}</p>
+  {/if}
+
+  {#each families as f (f.id)}
+    {@const skills = shown(f.id, f.name)}
+    {#if needle === '' || skills.length > 0}
+      <section class="family" aria-labelledby="{uid}-{f.id}">
+        <div class="row head">
+          <h3 id="{uid}-{f.id}">{f.name}</h3>
+          <input
+            type="text"
+            value={f.name}
+            aria-label={$t('line.skills.familyName.of', { family: f.name })}
+            onchange={(e) => {
+              const value = (e.currentTarget as HTMLInputElement).value;
+              apply((w) => renameSkillFamily(w, f.id, value));
+            }}
+          />
+          <button
+            type="button"
+            class="danger"
+            aria-label={$t('line.skills.deleteFamily.label', { family: f.name })}
+            onclick={() => (deletingFamily = f.id)}>{$t('line.skills.deleteFamily')}</button
+          >
+        </div>
+        {#if skills.length === 0}
+          <p class="hint">{$t('line.skills.empty')}</p>
+        {:else}
+          <ul class="skills">
+            {#each skills as s (s.id)}
+              {@const n = figures.get(s.id)}
+              <li>
+                <input
+                  type="text"
+                  value={s.name}
+                  aria-label={$t('line.skills.rename', { skill: s.name })}
+                  onchange={(e) => {
+                    const value = (e.currentTarget as HTMLInputElement).value;
+                    apply((w) => renameSkill(w, s.id, value));
+                  }}
+                />
+                <span class="usage"
+                  >{[
+                    peopleText(n?.people ?? 0),
+                    n && n.demand > 0 ? $t('line.skills.demandFte', { fte: fte(n.demand) }) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}</span
+                >
+                {#if n && n.demand > n.supply}
+                  <span class="short"
+                    >{$t('line.skills.short', { fte: fte(n.demand - n.supply) })}</span
+                  >
+                {/if}
+                <button
+                  type="button"
+                  class="secondary"
+                  aria-label={$t('line.skills.holders', { skill: s.name })}
+                  onclick={(e) => openHolders(s.id, e)}>{$t('line.skills.people')}</button
+                >
+                <button
+                  type="button"
+                  class="danger"
+                  aria-label={$t('line.skills.delete', { skill: s.name })}
+                  onclick={() => (deleting = s.id)}>{$t('line.skills.deleteShort')}</button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <form class="row add" onsubmit={(e) => onAddSkill(f.id, e)}>
+          <div class="field grow">
+            <label for="{uid}-{f.id}-skill">{$t('line.skills.newIn', { family: f.name })}</label>
+            <input id="{uid}-{f.id}-skill" type="text" bind:value={newSkill[f.id]} />
+          </div>
+          <button type="submit" class="secondary">{$t('line.skills.addSkill')}</button>
+        </form>
+      </section>
+    {/if}
+  {/each}
+</div>
+
+<dialog
+  bind:this={holdersDialog}
+  aria-labelledby="{uid}-holders-title"
+  onclose={() => holdersButton?.focus()}
+>
+  <h2 id="{uid}-holders-title">{$t('line.skills.holders', { skill: nameOf(holdersOf) })}</h2>
+  <p class="hint">{$t('line.skills.holders.hint', { n: picked.size })}</p>
+  <div class="field">
+    <label for="{uid}-holder-search">{$t('line.skills.holders.search')}</label>
+    <input id="{uid}-holder-search" type="search" bind:value={holderQuery} />
+  </div>
+  <div class="row picks">
+    <button type="button" class="secondary" onclick={() => pickShown(true)}
+      >{$t('line.skills.holders.all')}</button
+    >
+    <button type="button" class="secondary" onclick={() => pickShown(false)}
+      >{$t('line.skills.holders.none')}</button
+    >
+  </div>
+  <ul class="people">
+    {#each shownPeople as p (p.id)}
+      <li>
+        <label
+          ><input
+            type="checkbox"
+            checked={picked.has(p.id)}
+            onchange={(e) => {
+              if ((e.currentTarget as HTMLInputElement).checked) picked.add(p.id);
+              else picked.delete(p.id);
+            }}
+          />
+          {p.name}</label
+        >
+      </li>
+    {/each}
+  </ul>
+  <div class="actions">
+    <button type="button" onclick={() => holdersDialog?.close()}>{$t('dialog.cancel')}</button>
+    <button type="button" class="primary" onclick={saveHolders}>{$t('dialog.save')}</button>
+  </div>
+</dialog>
+
+<ConfirmDialog
+  open={merging}
+  title={$t('line.skills.merge.title', { from: nameOf(mergeFrom), into: nameOf(mergeInto) })}
+  message={merging ? $t('line.skills.merge.message', { usage: usageText(mergeFrom) }) : ''}
+  confirmLabel={$t('line.skills.mergeShort')}
+  discard={false}
+  onchoose={onConfirmMerge}
+/>
+
+<ConfirmDialog
+  open={deleting !== null}
+  title={$t('line.skills.delete.title', { skill: deleting ? nameOf(deleting) : '' })}
+  message={deleting ? $t('line.skills.delete.message', { usage: usageText(deleting) }) : ''}
+  confirmLabel={$t('line.skills.deleteShort')}
+  discard={false}
+  onchoose={onConfirmDelete}
+/>
+
+<ConfirmDialog
+  open={deletingFamily !== null}
+  title={$t('line.skills.deleteFamily.title', { family: familyName(deletingFamily) })}
+  message={deletingFamily ? familyMessage(deletingFamily) : ''}
+  confirmLabel={$t('line.skills.deleteFamily')}
+  discard={false}
+  onchoose={onConfirmFamily}
+/>
+
+<style>
+  .catalog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space);
+    max-width: 60rem;
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .grow {
+    flex: 1 1 12rem;
+  }
+  .family {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space);
+  }
+  .head {
+    align-items: center;
+  }
+  .head h3 {
+    margin: 0;
+    font-size: 1rem;
+    flex: 1 1 auto;
+  }
+  .head input {
+    flex: 0 1 14rem;
+    min-width: 0;
+  }
+  .skills,
+  .people {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+  .skills li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .skills input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .usage {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    min-width: 6rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .short {
+    font-size: 0.85rem;
+    color: var(--danger);
+    font-weight: 600;
+  }
+  .add {
+    margin-top: 0.75rem;
+  }
+  .catalog button.danger {
+    color: var(--danger);
+  }
+  dialog {
+    width: min(32rem, calc(100vw - 2 * var(--space)));
+    padding: calc(var(--space) * 1.5);
+    background: var(--bg);
+    color: var(--text);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  dialog h2 {
+    margin-top: 0;
+    font-size: 1.25rem;
+  }
+  .picks {
+    margin-top: 0.5rem;
+  }
+  .people {
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+  .people li {
+    padding: 0.25rem 0;
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: var(--space);
+  }
+</style>

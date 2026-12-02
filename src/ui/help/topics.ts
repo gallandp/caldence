@@ -345,6 +345,7 @@ export const LINE_MAP_VIEWS = [
   'team',
   'people',
   'staffing',
+  'skills',
   'load',
   'matrix',
   'settings',

@@ -8,7 +8,6 @@
   import { PRODUCT_COLOURS } from '../productColours';
   import LinePersonAdd from './LinePersonAdd.svelte';
   import LinePersonDetail from './LinePersonDetail.svelte';
-  import SkillsDialog from './SkillsDialog.svelte';
   import StaffImportDialog from './StaffImportDialog.svelte';
   import UnitChip from './UnitChip.svelte';
 
@@ -103,9 +102,7 @@
     document.getElementById(`${uid}-${personId}-skill`)?.focus();
   }
 
-  let skills: SkillsDialog | undefined = $state();
   let adder: LinePersonAdd | undefined = $state();
-  let skillsButton: HTMLButtonElement | undefined = $state();
   let addButton: HTMLButtonElement | undefined = $state();
   // The staff import (#330) lives here, where the line's people are, as well as under Exchange.
   let importOpen = $state(false);
@@ -165,11 +162,6 @@
         bind:this={importButton}
         data-staff-import
         onclick={() => (importOpen = true)}>{$t('staff.open')}</button
-      >
-      <button
-        type="button"
-        bind:this={skillsButton}
-        onclick={() => skills?.show(unit.skillFamilyId)}>{$t('line.skills.manage')}</button
       >
     </div>
   </div>
@@ -295,7 +287,6 @@
   {/if}
 </div>
 
-<SkillsDialog bind:this={skills} returnFocus={() => skillsButton?.focus()} />
 <StaffImportDialog
   open={importOpen}
   onclose={() => {
