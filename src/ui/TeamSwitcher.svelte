@@ -557,10 +557,14 @@
         <button type="button" onclick={() => run(() => openDialog('renameLine'))}
           >{$t('line.rename')}</button
         >
-        <!-- The organisation may not be listed in the product world (one team): reachable here. -->
-        <button type="button" onclick={() => run(() => openDialog('renameOrg'))}
-          >{$t('org.rename')}</button
-        >
+        <!-- The organisation may not be listed in the product world (one team): reachable here,
+             but only while the root shows its name. Under the line's own name it would change
+             nothing visible here. -->
+        {#if !$workspace.lineName}
+          <button type="button" onclick={() => run(() => openDialog('renameOrg'))}
+            >{$t('org.rename')}</button
+          >
+        {/if}
       {:else if activeOrg}
         <button type="button" onclick={() => run(() => openDialog('renameOrg'))}
           >{$t('org.rename')}</button

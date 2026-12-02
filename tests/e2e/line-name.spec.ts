@@ -37,3 +37,41 @@ test('the line root is named apart from the product organisation', async ({ page
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(currentUnit(page)).toHaveText('Velmora Platforms');
 });
+
+/**
+ * A line set up by its name only (#567) is renamed from its actions. The root shows the line's
+ * name, so its menu offers only that name: renaming the product organisation there showed no
+ * change. Clearing the name is refused, as the line would be gone.
+ */
+test('a line without line teams is renamed from its actions', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Line management' }).first().click();
+  const setup = page.getByRole('dialog', { name: 'Set up line teams' });
+  await setup.getByLabel('Name of the line').fill('Nordlicht Group');
+  await setup.getByRole('button', { name: 'Next' }).click();
+  await setup.getByRole('button', { name: 'Create' }).click();
+  await expect(currentUnit(page)).toHaveText('Nordlicht Group');
+
+  await page
+    .locator('.switcher')
+    .getByRole('button', { name: /actions$/ })
+    .click();
+  const menu = page.locator('.switcher');
+  await expect(menu.getByRole('button', { name: 'Rename organisation' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Rename line', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename line' });
+  await dialog.getByLabel('Line name').fill('Polarlicht Group');
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(currentUnit(page)).toHaveText('Polarlicht Group');
+
+  await page
+    .locator('.switcher')
+    .getByRole('button', { name: /actions$/ })
+    .click();
+  await menu.getByRole('button', { name: 'Rename line', exact: true }).click();
+  await dialog.getByLabel('Line name').fill('');
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(dialog.getByText(/required/i)).toBeVisible();
+  await expect(currentUnit(page)).toHaveText('Polarlicht Group');
+});
