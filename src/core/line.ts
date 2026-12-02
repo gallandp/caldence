@@ -1,4 +1,6 @@
+import type { ISODate } from './date';
 import type { Assignment, Team, Workspace } from './model';
+import { clamp, covers, dated, pick, setPeriod, today, type Period } from './period';
 import { record } from './record';
 import { validate, type Result } from './validate';
 
@@ -38,10 +40,14 @@ export function syncAssignments(ws: Workspace): Workspace {
   const hpw = ws.settings.hoursPerWeek;
   ws.assignments = ws.assignments.flatMap((a) => {
     const team = ws.teams.find((t) => t.id === a.teamId);
-    const roleId = team?.demands?.find((d) => d.id === a.demandId)?.roleId;
-    if (!team || roleId === undefined || !people.has(a.personId)) return [];
+    const demand = team?.demands?.find((d) => d.id === a.demandId);
+    const roleId = demand?.roleId;
+    if (!team || !demand || roleId === undefined || !people.has(a.personId)) return [];
     if (!team.members.some((m) => m.personId === a.personId && m.roleId === roleId)) return [];
-    return [{ ...a, fte: round2(hoursInTeam(ws, team, a.personId) / hpw) }];
+    // The period stays within the demand's (#563).
+    const next = { ...a, fte: round2(hoursInTeam(ws, team, a.personId) / hpw) };
+    setPeriod(next, clamp(a, demand));
+    return [next];
   });
   return ws;
 }
@@ -67,7 +73,10 @@ export function assign(ws: Workspace, data: Omit<Assignment, 'id'>): Result<[Wor
   team.memberHours = Object.assign(record<number>(), team.memberHours, {
     [data.personId]: round2(data.fte * out.settings.hoursPerWeek),
   });
-  out.assignments = [...(out.assignments ?? []), { ...structuredClone(data), id }];
+  // A dated demand gives its period to the assignment by default (#563).
+  const made: Assignment = { ...structuredClone(data), id };
+  setPeriod(made, dated(data) ? data : demand);
+  out.assignments = [...(out.assignments ?? []), made];
   syncAssignments(out);
   const v = validate(out);
   return v.ok ? { ok: true, value: [out, id] } : v;
@@ -107,19 +116,44 @@ export function assignmentOf(
   );
 }
 
+/** The person's dated assignments by team (#563): outside the period the team does not count. */
+function datedTeams(ws: Workspace, personId: string): Map<string, Period> {
+  const out = new Map<string, Period>();
+  for (const a of ws.assignments ?? [])
+    if (a.personId === personId && dated(a)) out.set(a.teamId, pick(a));
+  return out;
+}
+
 /**
  * Free FTE: the contract minus all of the person's hours in all teams and areas ÷ the weekly
  * hours, whether they come from an assignment or not. A member without an hours entry counts the
  * weekly hours, as everywhere. Below 0 the person is overbooked (shown as "überbucht").
+ * A dated assignment (#563) counts only within its period: the result is the least free FTE
+ * within `within` (default: today).
  */
-export function freeFte(ws: Workspace, personId: string): number {
+export function freeFte(ws: Workspace, personId: string, within: Period = {}): number {
   const hpw = ws.settings.hoursPerWeek;
-  let used = 0;
-  for (const t of ws.teams)
-    if (t.members.some((m) => m.personId === personId)) used += hoursInTeam(ws, t, personId);
-  for (const a of ws.areas)
-    if (Object.hasOwn(a.memberHours, personId)) used += a.memberHours[personId]!;
-  return round2(contractFte(ws, personId) - used / hpw);
+  const periods = datedTeams(ws, personId);
+  const start = within.from ?? today();
+  const end = within.to ?? (within.from === undefined ? start : undefined);
+  // Free FTE only falls where an assignment starts: those days and the start are enough.
+  const days = new Set<ISODate>([start]);
+  for (const p of periods.values())
+    if (p.from !== undefined && p.from > start && (end === undefined || p.from <= end))
+      days.add(p.from);
+  let least = Infinity;
+  for (const day of days) {
+    let used = 0;
+    for (const t of ws.teams) {
+      if (!t.members.some((m) => m.personId === personId)) continue;
+      const p = periods.get(t.id);
+      if (p === undefined || covers(p, day)) used += hoursInTeam(ws, t, personId);
+    }
+    for (const a of ws.areas)
+      if (Object.hasOwn(a.memberHours, personId)) used += a.memberHours[personId]!;
+    least = Math.min(least, contractFte(ws, personId) - used / hpw);
+  }
+  return round2(least);
 }
 
 // ---------- deleting line data without orphans ----------

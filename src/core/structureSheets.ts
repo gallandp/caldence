@@ -10,6 +10,7 @@ import { personCompanyId } from './lineStaff';
 import { effectiveDuration } from './recurrence';
 import {
   areaAsTeam,
+  areaOf,
   lineRootName,
   ORG_UNIT,
   participantName,
@@ -180,6 +181,42 @@ export function structureSheets(
       ]
     : [];
 
+  // Demands with their period (#563), with the line data.
+  const demandRows: Cell[][] = opts.lineData
+    ? ws.teams.flatMap((team) =>
+        (team.demands ?? []).map((d) => [
+          areaOf(ws, team.id)?.name ?? null,
+          team.name,
+          ws.skills?.find((s) => s.id === d.skillId)?.name ?? null,
+          ws.roles.find((r) => r.id === d.roleId)?.name ?? d.roleId,
+          d.fte,
+          Math.round(
+            (ws.assignments ?? [])
+              .filter((a) => a.teamId === team.id && a.demandId === d.id)
+              .reduce((sum, a) => sum + a.fte, 0) * 100,
+          ) / 100,
+          d.from ?? null,
+          d.to ?? null,
+        ]),
+      )
+    : [];
+  const demands: Sheet[] = [];
+  if (demandRows.length > 0)
+    demands.push({
+      name: t('xlsx.sheet.demands'),
+      columns: [
+        t('xlsx.col.area'),
+        t('xlsx.col.team'),
+        t('xlsx.col.skill'),
+        t('xlsx.col.role'),
+        t('xlsx.col.demandFte'),
+        t('xlsx.col.committedFte'),
+        t('xlsx.col.from'),
+        t('xlsx.col.to'),
+      ],
+      rows: demandRows,
+    });
+
   return [
     {
       name: t('xlsx.sheet.structure'),
@@ -221,6 +258,7 @@ export function structureSheets(
       ],
       rows: meetings,
     },
+    ...demands,
     ...line,
   ];
 }

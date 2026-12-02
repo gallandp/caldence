@@ -11,7 +11,13 @@
     type OpenDemand,
     type PlatformGroup,
   } from '../../core/staffing';
-  import { formatNumber, locale, translate as t } from '../../i18n';
+  import {
+    formatDisplayDate,
+    formatNumber,
+    formatPeriod,
+    locale,
+    translate as t,
+  } from '../../i18n';
   import { initials } from '../avatar';
   import { workspace } from '../state/workspace';
   import AssignDialog from './AssignDialog.svelte';
@@ -77,6 +83,9 @@
   // ---------- demands ----------
 
   let productQuery = $state('');
+  /** "Beginnt in den nächsten n Wochen" (#563); 0 is any start. */
+  let startWeeks = $state(0);
+  const START_WEEKS = [4, 8, 12];
   /** A line unit without a skill family, while the file has families to choose from. */
   const canSetFamily = $derived(
     !familyId &&
@@ -85,7 +94,13 @@
   );
   let unitDialog: LineUnitDialog | undefined = $state();
   let familyButton: HTMLButtonElement | undefined = $state();
-  const groups = $derived(openDemands(ws, { family: familyId, query: productQuery }));
+  const groups = $derived(
+    openDemands(ws, {
+      family: familyId,
+      query: productQuery,
+      ...(startWeeks > 0 ? { weeks: startWeeks } : {}),
+    }),
+  );
   const demandCount = $derived(groups.reduce((s, g) => s + g.rows.length, 0));
   /** Platforms among the groups; the group of products without one does not count. */
   const areaCount = $derived(groups.filter((g) => g.area).length);
@@ -379,14 +394,25 @@
 
     <section class="demands" aria-labelledby="{uid}-demands">
       <h3 id="{uid}-demands" class="demands-title">{$t('board.demands')}</h3>
-      <label class="sr-only" for="{uid}-dq">{$t('board.searchProduct')}</label>
-      <input
-        id="{uid}-dq"
-        type="search"
-        placeholder={$t('board.searchProduct')}
-        bind:this={productSearch}
-        bind:value={productQuery}
-      />
+      <div class="demand-filters">
+        <label class="sr-only" for="{uid}-dq">{$t('board.searchProduct')}</label>
+        <input
+          id="{uid}-dq"
+          type="search"
+          placeholder={$t('board.searchProduct')}
+          bind:this={productSearch}
+          bind:value={productQuery}
+        />
+        <label class="starts">
+          {$t('board.starts')}
+          <select bind:value={startWeeks} data-starts>
+            <option value={0}>{$t('board.starts.any')}</option>
+            {#each START_WEEKS as n (n)}
+              <option value={n}>{$t('board.starts.weeks', { n })}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
       <div class="summary">
         <p class="muted">
           {summary}
@@ -471,7 +497,11 @@
                     </span>
                   </div>
                   <span class="skill" class:role={row.demand.skillId === undefined}
-                    >{what(row)}</span
+                    >{what(row)}
+                    {#if row.demand.from !== undefined || row.demand.to !== undefined}<small
+                        class="muted period"
+                        data-period>{formatPeriod($locale, row.demand)}</small
+                      >{/if}</span
                   >
                   <div class="amounts">
                     <span
@@ -480,6 +510,11 @@
                     >
                     {#if min}<span class="muted small"
                         >{$t('board.row.min', { fte: fte(min.fte) })}</span
+                      >{/if}
+                    {#if row.fullFrom}<span class="muted small" data-full-from
+                        >{$t('board.row.fullFrom', {
+                          date: formatDisplayDate($locale, row.fullFrom, 'short'),
+                        })}</span
                       >{/if}
                   </div>
                   <div class="staffed">
@@ -929,6 +964,23 @@
     border: 1px solid var(--line);
     color: var(--line);
     font-weight: 650;
+    font-size: 0.9rem;
+  }
+  .skill .period {
+    display: block;
+    font-weight: 400;
+    font-size: 0.8rem;
+  }
+  .demand-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+  }
+  .starts {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     font-size: 0.9rem;
   }
   .skill.role {

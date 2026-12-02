@@ -1,5 +1,7 @@
-import { demandRows } from './demand';
+import { addDays, type ISODate } from './date';
+import { demandRows, openOver } from './demand';
 import { contractFte, freeFte } from './line';
+import { today } from './period';
 import {
   areaOf,
   linePeople,
@@ -64,9 +66,11 @@ export interface OpenDemand {
   team: Team;
   demand: Demand;
   committed: number;
-  /** Requested minus committed, above 0. */
+  /** Requested minus committed, above 0; for a dated demand the most open on any day (#563). */
   open: number;
-  who: { personId: string; fte: number }[];
+  /** The day from which a dated demand is fully staffed (#563). */
+  fullFrom?: ISODate;
+  who: { personId: string; fte: number; from?: ISODate; to?: ISODate }[];
 }
 
 export interface PlatformGroup {
@@ -81,12 +85,19 @@ export interface PlatformGroup {
  * Open demands grouped by platform, in file order (products without a platform last). Without a
  * query only demands whose skill is in `family`; with a query every product whose name or
  * platform name contains it, whatever the family (other families are reached by searching).
- * Without a family and a query, all open demands.
+ * Without a family and a query, all open demands. Ended demands are left out; with `weeks` only
+ * those that have started or start within that many weeks (#563).
  */
 export function openDemands(
   ws: Workspace,
-  { family, query }: { family?: string; query?: string },
+  {
+    family,
+    query,
+    weeks,
+    on = today(),
+  }: { family?: string; query?: string; weeks?: number; on?: ISODate },
 ): PlatformGroup[] {
+  const latest = weeks === undefined ? undefined : addDays(on, weeks * 7);
   const q = query?.trim().toLocaleLowerCase() ?? '';
   const familyOf = new Map((ws.skills ?? []).map((s) => [s.id, s.familyId]));
   const byArea = new Map<string | undefined, OpenDemand[]>();
@@ -100,14 +111,25 @@ export function openDemands(
     )
       continue;
     for (const row of demandRows(ws, team)) {
-      const open = round2(row.demand.fte - row.committed);
-      if (open <= 0) continue;
+      const over = openOver(row.demand, row.who, on);
+      if (!over || over.open <= 0) continue;
+      if (latest !== undefined && row.demand.from !== undefined && row.demand.from > latest)
+        continue;
+      const { open, fullFrom } = over;
       if (q === '' && family !== undefined) {
         const skill = row.demand.skillId;
         if (skill === undefined || familyOf.get(skill) !== family) continue;
       }
       const list = byArea.get(area?.id) ?? [];
-      list.push({ team, demand: row.demand, committed: row.committed, open, who: row.who });
+      const item: OpenDemand = {
+        team,
+        demand: row.demand,
+        committed: row.committed,
+        open,
+        who: row.who,
+      };
+      if (fullFrom !== undefined) item.fullFrom = fullFrom;
+      list.push(item);
       byArea.set(area?.id, list);
     }
   }

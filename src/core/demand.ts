@@ -10,6 +10,8 @@ import {
   type Team,
   type Workspace,
 } from './model';
+import { addDays, type ISODate } from './date';
+import { covers, ended, pick, setPeriod, today } from './period';
 import { effectiveDuration } from './recurrence';
 import { validate, type Result } from './validate';
 
@@ -64,7 +66,7 @@ export function addDemand(
   let n = 1;
   while (taken.has(`d${n}`)) n++;
   const id = `d${n}`;
-  const demand: Demand = { id, fte: data.fte, roleId: data.roleId };
+  const demand: Demand = { id, fte: data.fte, roleId: data.roleId, ...pick(data) };
   if (data.skillId !== undefined) demand.skillId = data.skillId;
   team.demands = [...(team.demands ?? []), demand];
   const v = validate(out);
@@ -79,7 +81,11 @@ export function updateDemand(
   ws: Workspace,
   teamId: string,
   demandId: string,
-  patch: Partial<Omit<Demand, 'id'>> & { skillId?: string | undefined },
+  patch: Partial<Omit<Demand, 'id'>> & {
+    skillId?: string | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
+  },
 ): Result<Workspace> {
   const out = structuredClone(ws);
   const team = out.teams.find((t) => t.id === teamId);
@@ -107,6 +113,23 @@ export function updateDemand(
     if (patch.skillId === undefined) delete demand.skillId;
     else demand.skillId = patch.skillId;
   }
+  if ('from' in patch || 'to' in patch) {
+    const before = pick(demand);
+    setPeriod(demand, {
+      from: 'from' in patch ? patch.from : demand.from,
+      to: 'to' in patch ? patch.to : demand.to,
+    });
+    // Assignments that had the demand's period keep following it; narrower ones are clamped
+    // into it by `syncAssignments` (#563).
+    for (const a of out.assignments ?? [])
+      if (
+        a.teamId === teamId &&
+        a.demandId === demandId &&
+        a.from === before.from &&
+        a.to === before.to
+      )
+        setPeriod(a, demand);
+  }
   syncAssignments(out);
   const v = validate(out);
   return v.ok ? { ok: true, value: out } : v;
@@ -116,7 +139,8 @@ export interface DemandRow {
   demand: Demand;
   /** FTE of the people staffed on it. */
   committed: number;
-  who: { personId: string; fte: number }[];
+  /** With the assignment's period, if dated (#563). */
+  who: { personId: string; fte: number; from?: string; to?: string }[];
   /** People with the demand's skill who are not in the product yet (the assign dialog lists them first). */
   fits: string[];
 }
@@ -125,7 +149,7 @@ export function demandRows(ws: Workspace, team: Team): DemandRow[] {
   return (team.demands ?? []).map((demand) => {
     const who = (ws.assignments ?? [])
       .filter((a) => a.teamId === team.id && a.demandId === demand.id)
-      .map((a) => ({ personId: a.personId, fte: a.fte }));
+      .map((a) => ({ personId: a.personId, fte: a.fte, ...pick(a) }));
     const committed = Math.round(who.reduce((s, x) => s + x.fte, 0) * 100) / 100;
     const skillId = demand.skillId;
     const fits =
@@ -139,6 +163,42 @@ export function demandRows(ws: Workspace, team: Team): DemandRow[] {
             .map((p) => p.id);
     return { demand, committed, who, fits };
   });
+}
+
+export interface OpenOver {
+  /** The most FTE still open on any day from `on` (or the demand's start) to its end. */
+  open: number;
+  /** The day from which it stays fully staffed, when that is later than the start. */
+  fullFrom?: ISODate;
+}
+
+/**
+ * Open FTE of a demand over its period (#563): from today (or its later start) the people staffed
+ * on each day count. Undefined for an ended demand. Without dates it is demand − committed.
+ */
+export function openOver(
+  demand: Demand,
+  who: { fte: number; from?: ISODate; to?: ISODate }[],
+  on: ISODate = today(),
+): OpenOver | undefined {
+  if (ended(demand, on)) return undefined;
+  const start = demand.from !== undefined && demand.from > on ? demand.from : on;
+  const days = new Set<ISODate>([start]);
+  const add = (d: ISODate | undefined) => {
+    if (d !== undefined && d > start && (demand.to === undefined || d <= demand.to)) days.add(d);
+  };
+  for (const w of who) {
+    add(w.from);
+    if (w.to !== undefined) add(addDays(w.to, 1));
+  }
+  const at = [...days].sort().map((day) => {
+    const committed = who.reduce((s, w) => s + (covers(w, day) ? w.fte : 0), 0);
+    return { day, open: Math.round((demand.fte - committed) * 100) / 100 };
+  });
+  const open = Math.max(...at.map((x) => x.open));
+  let fullFrom: ISODate | undefined;
+  for (let i = at.length - 1; i > 0 && at[i]!.open <= 0; i--) fullFrom = at[i]!.day;
+  return open > 0 && fullFrom !== undefined ? { open, fullFrom } : { open };
 }
 
 /**
