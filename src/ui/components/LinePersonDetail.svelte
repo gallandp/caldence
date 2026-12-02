@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { contextLoss } from '../../core/contextSwitch';
   import { setSkillLevel, updateLinePerson } from '../../core/lineEdit';
+  import { removeItem } from '../../core/edit';
   import { lineTree, personCompanyId, type StaffRow } from '../../core/lineStaff';
   import { capacity, fte as share } from '../../core/load';
   import { lineRootName, ORG_UNIT } from '../../core/model';
   import { formatNumber, formatPercent, levels, locale, translate as t } from '../../i18n';
   import { workspace } from '../state/workspace';
+  import ConfirmDialog, { type Choice } from './ConfirmDialog.svelte';
 
   /**
    * One person of the line opened (#316): per team their FTE and hours, the meeting hours and the
@@ -37,6 +40,34 @@
     const id = row.person.id;
     const result = workspace.apply((w) => updateLinePerson(w, id, patch));
     error = result.ok ? '' : (result.errors[0]?.key ?? 'error.type');
+  }
+
+  function onName(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.value.trim() === '') {
+      error = 'line.detail.nameRequired';
+      return;
+    }
+    set({ name: input.value });
+  }
+
+  // Deleting (#597): the same confirmation as the people list, then removeItem; undo restores.
+  let confirming = $state(false);
+  const memberships = $derived(
+    ws.teams.filter((x) => x.members.some((m) => m.personId === row.person.id)).length,
+  );
+
+  async function onConfirmDelete(choice: Choice) {
+    confirming = false;
+    if (choice !== 'save') return;
+    const id = row.person.id;
+    const result = workspace.apply((w) => removeItem(w, 'people', id));
+    if (!result.ok) {
+      error = result.errors[0]?.key ?? 'error.type';
+      return;
+    }
+    await tick();
+    document.querySelector<HTMLElement>('[data-add-person]')?.focus();
   }
 
   function onContract(event: Event) {
@@ -122,6 +153,16 @@
 
   <div class="edit">
     <div class="field">
+      <label for="{idPrefix}-name">{$t('line.detail.name')}</label>
+      <input
+        id="{idPrefix}-name"
+        type="text"
+        autocomplete="off"
+        value={row.person.name}
+        onchange={onName}
+      />
+    </div>
+    <div class="field">
       <label for="{idPrefix}-contract">{$t('line.detail.contract')}</label>
       <input
         id="{idPrefix}-contract"
@@ -205,7 +246,30 @@
   {#if error}
     <p class="field-error" role="alert">{$t(error, { path: row.person.name })}</p>
   {/if}
+  <div class="danger">
+    <button type="button" class="delete" onclick={() => (confirming = true)}
+      >{$t('line.detail.delete')}</button
+    >
+  </div>
 </div>
+
+{#if confirming}
+  <ConfirmDialog
+    open
+    title={$t('settings.people.confirm.title', { name: row.person.name })}
+    message={memberships === 0
+      ? $t('line.detail.delete.message', { name: row.person.name, teams: $levels.teamsLc })
+      : $t(
+          memberships === 1
+            ? 'settings.people.confirm.message.one'
+            : 'settings.people.confirm.message.other',
+          { name: row.person.name, count: memberships },
+        )}
+    confirmLabel={$t('list.deleteConfirm')}
+    discard={false}
+    onchoose={onConfirmDelete}
+  />
+{/if}
 
 <style>
   .detail {
@@ -274,6 +338,13 @@
     margin-top: 0.5rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--border);
+  }
+  .danger {
+    display: flex;
+    justify-content: flex-end;
+  }
+  :global(#app) .detail button.delete {
+    color: var(--danger);
   }
   .field {
     display: flex;

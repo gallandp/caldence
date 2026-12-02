@@ -287,15 +287,24 @@ export function mergeSkill(ws: Workspace, fromId: string, intoId: string): Resul
 
 type LineFields = Pick<Person, 'lineUnitId' | 'contractFte' | 'companyId' | 'skillIds'>;
 
-/** Sets a person's line fields; `null` clears one (no line unit, full contract, no company). */
+/**
+ * Sets a person's line fields; `null` clears one (no line unit, full contract, no company).
+ * `name` renames the person (#597): trimmed, never empty, the id stays.
+ */
 export function updateLinePerson(
   ws: Workspace,
   personId: string,
-  patch: { [K in keyof LineFields]?: LineFields[K] | null },
+  patch: { [K in keyof LineFields]?: LineFields[K] | null } & { name?: string },
 ): Result<Workspace> {
   const out = structuredClone(ws);
-  const person = out.people.find((p) => p.id === personId);
+  const index = out.people.findIndex((p) => p.id === personId);
+  const person = out.people[index];
   if (!person) return fail('people', 'error.ref.unknown');
+  if (patch.name !== undefined) {
+    const n = named(patch.name, `people.${index}.name`);
+    if (!n.ok) return n;
+    person.name = n.value;
+  }
   for (const key of ['lineUnitId', 'contractFte', 'companyId', 'skillIds'] as const) {
     const value = patch[key];
     if (value === undefined) continue;
