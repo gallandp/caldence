@@ -593,9 +593,8 @@
             max={draft.to || undefined}
             bind:value={draft.from}
             aria-invalid={invalid('from')}
-            aria-describedby={describe('from', `${id('from')}-hint`)}
+            aria-describedby={describe('from', `${id('series')}-hint`)}
           />
-          <p class="hint" id="{id('from')}-hint">{$t('meet.series.hint')}</p>
           {@render err('from', $t('meet.series.from'))}
         </div>
         <div class="field">
@@ -607,11 +606,12 @@
             min={draft.from || undefined}
             bind:value={draft.to}
             aria-invalid={invalid('to')}
-            aria-describedby={describe('to')}
+            aria-describedby={describe('to', `${id('series')}-hint`)}
           />
           {@render err('to', $t('meet.series.to'))}
         </div>
       </div>
+      <p class="hint series-hint" id="{id('series')}-hint">{$t('meet.series.hint')}</p>
     {/if}
 
     <!-- Areas have no assumptions to scale by. -->
