@@ -197,6 +197,12 @@ export interface CalEvent {
    * travels `travel` minutes per occurrence, there and back together.
    */
   onSite?: { travel: number };
+  /**
+   * First and last day of a recurring series (#607); either may be missing. No occurrence falls
+   * outside them, so load, costs, calendar and .ics only count the days the series runs.
+   */
+  from?: ISODate;
+  to?: ISODate;
 }
 
 export interface Team {

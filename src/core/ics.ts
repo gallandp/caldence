@@ -394,7 +394,11 @@ export function exportIcsWithCounts(
         ];
 
   for (const { team, event, occs } of scopedMeetings(ws, index, opts.scope, opts.from, opts.to)) {
-    scopeKeys.add(`${event.id}.${team.id}`);
+    // A series whose own dates (#607) miss the whole range has ended or not begun: cancel it.
+    const outside =
+      (event.to !== undefined && event.to < opts.from) ||
+      (event.from !== undefined && event.from > opts.to);
+    if (!outside) scopeKeys.add(`${event.id}.${team.id}`);
     const first = occs[0];
     if (!first) continue;
     const uid = [event.id, team.id, ws.id].map(uidPart).join('.');

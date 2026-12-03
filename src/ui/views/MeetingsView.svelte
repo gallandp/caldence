@@ -11,6 +11,7 @@
   import { validate } from '../../core/validate';
   import { nextDates } from '../../core/views';
   import { occurrencesPerWeek } from '../../core/load';
+  import { ended } from '../../core/period';
   import {
     formatDisplayDate,
     formatEuro,
@@ -682,6 +683,19 @@
                           { n: minutes },
                         )}</span
                       >
+                      {#if event.from || event.to}
+                        {@const d = (x: string) => formatDisplayDate($locale, x, 'short')}
+                        <span class="sub" data-series={event.id}
+                          >{event.from && event.to
+                            ? $t('meet.series.range.both', { from: d(event.from), to: d(event.to) })
+                            : event.from
+                              ? $t('meet.series.range.from', { date: d(event.from) })
+                              : $t('meet.series.range.to', {
+                                  date: d(event.to!),
+                                })}{#if event.to && ended({ to: event.to })}
+                            · {$t('meet.series.ended')}{/if}</span
+                        >
+                      {/if}
                       {#if event.onSite}
                         <span class="sub place" data-place={event.id}
                           ><svg viewBox="0 0 24 24" aria-hidden="true"
