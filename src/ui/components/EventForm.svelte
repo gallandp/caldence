@@ -171,6 +171,7 @@
     preparation: 'meet.error.prep',
     'onSite.travel': 'meet.error.travel',
     to: 'meet.error.until',
+    from: 'meet.error.from',
     'scaling.base': 'meet.error.minutes',
     'scaling.perUnit': 'meet.error.minutes',
     'scaling.grid': 'meet.error.grid',
@@ -180,6 +181,9 @@
     'error.type',
     'error.number.invalid',
     'error.time.invalid',
+    'error.period.order',
+    'error.date.invalid',
+    'error.date.range',
   ]);
   const message = (field: string, key: string) =>
     FRIENDLY[field] && GENERIC.has(key) ? FRIENDLY[field] : key;
@@ -588,9 +592,11 @@
             data-field="from"
             max={draft.to || undefined}
             bind:value={draft.from}
-            aria-describedby="{id('from')}-hint"
+            aria-invalid={invalid('from')}
+            aria-describedby={describe('from', `${id('from')}-hint`)}
           />
           <p class="hint" id="{id('from')}-hint">{$t('meet.series.hint')}</p>
+          {@render err('from', $t('meet.series.from'))}
         </div>
         <div class="field">
           <label for={id('to')}>{$t('meet.series.to')}</label>
