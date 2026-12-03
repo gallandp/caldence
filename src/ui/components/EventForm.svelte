@@ -67,6 +67,9 @@
     /** On site rather than remote (#309), with travel minutes there and back for everyone. */
     onSite: boolean;
     travel: number | null;
+    /** First and last day of the series (#607); empty means open. */
+    from: string;
+    to: string;
   }
 
   /** Travel time an on-site meeting starts with: half an hour there and back. */
@@ -102,6 +105,8 @@
       preparation: Math.round(e.preparation * 10000) / 100,
       onSite: e.onSite !== undefined,
       travel: e.onSite?.travel ?? DEFAULT_TRAVEL,
+      from: e.from ?? '',
+      to: e.to ?? '',
     };
   }
 
@@ -165,6 +170,7 @@
     duration: 'meet.error.duration',
     preparation: 'meet.error.prep',
     'onSite.travel': 'meet.error.travel',
+    to: 'meet.error.until',
     'scaling.base': 'meet.error.minutes',
     'scaling.perUnit': 'meet.error.minutes',
     'scaling.grid': 'meet.error.grid',
@@ -325,6 +331,10 @@
         : Number((n(d.preparation) / 100).toFixed(4)),
     };
     if (d.onSite) out.onSite = { travel: n(d.travel) };
+    if (d.rule.type !== 'once') {
+      if (d.from) out.from = d.from;
+      if (d.to) out.to = d.to;
+    }
     if (d.scaled)
       out.scaling = {
         base: n(d.base),
@@ -567,6 +577,36 @@
         </div>
       {/if}
     </div>
+
+    {#if draft.rule.type !== 'once'}
+      <div class="row">
+        <div class="field">
+          <label for={id('from')}>{$t('meet.series.from')}</label>
+          <input
+            id={id('from')}
+            type="date"
+            data-field="from"
+            max={draft.to || undefined}
+            bind:value={draft.from}
+            aria-describedby="{id('from')}-hint"
+          />
+          <p class="hint" id="{id('from')}-hint">{$t('meet.series.hint')}</p>
+        </div>
+        <div class="field">
+          <label for={id('to')}>{$t('meet.series.to')}</label>
+          <input
+            id={id('to')}
+            type="date"
+            data-field="to"
+            min={draft.from || undefined}
+            bind:value={draft.to}
+            aria-invalid={invalid('to')}
+            aria-describedby={describe('to')}
+          />
+          {@render err('to', $t('meet.series.to'))}
+        </div>
+      </div>
+    {/if}
 
     <!-- Areas have no assumptions to scale by. -->
     <fieldset hidden={!!area && !draft.scaled}>

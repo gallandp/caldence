@@ -405,6 +405,10 @@ function checkEvent(
     const os = c.obj(e.onSite, `${p}.onSite`);
     if (os) c.num(os, 'travel', `${p}.onSite`, { min: 0, int: true, max: LIMITS.minutes });
   }
+  const fromOk = e.from === undefined || c.date(e, 'from', p);
+  const toOk = e.to === undefined || c.date(e, 'to', p);
+  if (fromOk && toOk && isStr(e.from) && isStr(e.to) && e.to < e.from)
+    c.err(`${p}.to`, 'error.period.order');
   if (e.scaling !== undefined) {
     const sc = c.obj(e.scaling, `${p}.scaling`);
     if (sc) {

@@ -152,7 +152,14 @@ function expand(
   if (from > to) return out;
   const days = diffDays(to, from);
   const durations = new Map(team.events.map((e) => [e.id, effectiveDuration(e, team)]));
-  const tests = team.events.map((e) => dayMatcher(e, team, from));
+  const tests = team.events.map((e) => {
+    const test = dayMatcher(e, team, from);
+    if (e.from === undefined && e.to === undefined) return test;
+    const first = e.from ?? '';
+    const last = e.to ?? '9999-12-31';
+    return (i: number, wd: number, date: ISODate) =>
+      date >= first && date <= last && test(i, wd, date);
+  });
   const firstWd = weekday(from);
   const dates = datesFrom(from, days + 1);
   const minutes = team.events.map((e) => toMinutes(e.time));

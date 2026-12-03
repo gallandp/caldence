@@ -232,3 +232,19 @@ describe('effectiveDuration with an assumption that names an Object.prototype me
     );
   });
 });
+
+describe('series dates (#607)', () => {
+  const s = settings('2027-01-11', '2027-02-07');
+  it('counts only the days between from and to', () => {
+    const t = team([
+      event({ type: 'weekly', weekday: 1 }, { from: '2027-01-18', to: '2027-01-25' }),
+    ]);
+    expect(dates(t, s)).toEqual(['2027-01-18', '2027-01-25']);
+  });
+  it('takes an open end as the horizon', () => {
+    const t = team([event({ type: 'weekly', weekday: 1 }, { to: '2027-01-18' })]);
+    expect(dates(t, s)).toEqual(['2027-01-11', '2027-01-18']);
+    const u = team([event({ type: 'weekly', weekday: 1 }, { from: '2027-01-26' })]);
+    expect(dates(u, s)).toEqual(['2027-02-01']);
+  });
+});
